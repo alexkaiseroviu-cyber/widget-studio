@@ -1009,24 +1009,48 @@ struct WidgetSyntaxWordmark: View {
 
 struct WidgetSyntaxMark: View {
     var size: CGFloat = 34
+
     var body: some View {
         GeometryReader { proxy in
-            let unit = proxy.size.width / 4
+            let unit = proxy.size.width / 100
             ZStack {
-                RoundedRectangle(cornerRadius: unit * 0.55, style: .continuous)
+                RoundedRectangle(cornerRadius: unit * 19, style: .continuous)
                     .fill(Color(red: 0.035, green: 0.055, blue: 0.085))
-                RoundedRectangle(cornerRadius: unit * 0.22).fill(Color(red: 0.22, green: 0.86, blue: 0.98))
-                    .frame(width: unit * 1.42, height: unit * 1.42).position(x: unit * 1.18, y: unit * 1.18)
-                RoundedRectangle(cornerRadius: unit * 0.22).fill(Color(red: 0.36, green: 0.49, blue: 1.0))
-                    .frame(width: unit * 1.42, height: unit * 1.42).position(x: unit * 2.82, y: unit * 1.18)
-                RoundedRectangle(cornerRadius: unit * 0.22).fill(Color(red: 0.36, green: 0.49, blue: 1.0))
-                    .frame(width: unit * 1.42, height: unit * 1.42).position(x: unit * 1.18, y: unit * 2.82)
-                RoundedRectangle(cornerRadius: unit * 0.22).fill(Color(red: 0.22, green: 0.86, blue: 0.98))
-                    .frame(width: unit * 1.42, height: unit * 1.42).position(x: unit * 2.82, y: unit * 2.82)
-                Circle().fill(Color.white).frame(width: unit * 0.48, height: unit * 0.48)
-                    .position(x: unit * 2, y: unit * 2)
+                RoundedRectangle(cornerRadius: unit * 19, style: .continuous)
+                    .stroke(Color.white.opacity(0.14), lineWidth: unit * 0.8)
+                Path { path in
+                    path.move(to: CGPoint(x: 39 * unit, y: 17 * unit))
+                    path.addLine(to: CGPoint(x: 26 * unit, y: 17 * unit))
+                    path.addQuadCurve(to: CGPoint(x: 17 * unit, y: 26 * unit), control: CGPoint(x: 17 * unit, y: 17 * unit))
+                    path.addLine(to: CGPoint(x: 17 * unit, y: 39 * unit))
+                    path.move(to: CGPoint(x: 17 * unit, y: 61 * unit))
+                    path.addLine(to: CGPoint(x: 17 * unit, y: 74 * unit))
+                    path.addQuadCurve(to: CGPoint(x: 26 * unit, y: 83 * unit), control: CGPoint(x: 17 * unit, y: 83 * unit))
+                    path.addLine(to: CGPoint(x: 39 * unit, y: 83 * unit))
+                }
+                .stroke(Color(red: 0.22, green: 0.86, blue: 0.98),
+                        style: StrokeStyle(lineWidth: unit * 7, lineCap: .round, lineJoin: .round))
+                Path { path in
+                    path.move(to: CGPoint(x: 61 * unit, y: 17 * unit))
+                    path.addLine(to: CGPoint(x: 74 * unit, y: 17 * unit))
+                    path.addQuadCurve(to: CGPoint(x: 83 * unit, y: 26 * unit), control: CGPoint(x: 83 * unit, y: 17 * unit))
+                    path.addLine(to: CGPoint(x: 83 * unit, y: 39 * unit))
+                    path.move(to: CGPoint(x: 83 * unit, y: 61 * unit))
+                    path.addLine(to: CGPoint(x: 83 * unit, y: 74 * unit))
+                    path.addQuadCurve(to: CGPoint(x: 74 * unit, y: 83 * unit), control: CGPoint(x: 83 * unit, y: 83 * unit))
+                    path.addLine(to: CGPoint(x: 61 * unit, y: 83 * unit))
+                }
+                .stroke(Color(red: 0.42, green: 0.54, blue: 1.0),
+                        style: StrokeStyle(lineWidth: unit * 7, lineCap: .round, lineJoin: .round))
+                Path { path in
+                    path.move(to: CGPoint(x: 50 * unit, y: 37 * unit))
+                    path.addLine(to: CGPoint(x: 63 * unit, y: 50 * unit))
+                    path.addLine(to: CGPoint(x: 50 * unit, y: 63 * unit))
+                    path.addLine(to: CGPoint(x: 37 * unit, y: 50 * unit))
+                    path.closeSubpath()
+                }
+                .fill(Color.white)
             }
-            .overlay { RoundedRectangle(cornerRadius: unit * 0.55, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 0.7) }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

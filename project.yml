@@ -46,6 +46,7 @@ targets:
     platform: iOS
     sources:
       - path: AppleApp/WidgetExtension
+      - path: AppleApp/WidgetStudio/WidgetSyntaxBrand.swift
     info:
       path: AppleApp/WidgetExtension/Info.plist
       properties:

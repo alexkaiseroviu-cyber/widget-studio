@@ -32,6 +32,7 @@ struct WidgetEditorView: View {
                     // Keep global canvas styling above the large preview so it is
                     // immediately discoverable and does not require scrolling past it.
                     backgroundInspector
+                        .frame(width: max(0, viewport.size.width - 32), alignment: .leading)
                     WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                         .aspectRatio(canvasAspect, contentMode: .fit)
                         .frame(maxWidth: 520)
@@ -822,7 +823,7 @@ struct WidgetEditorView: View {
             switch self {
             case .invalidImage: "The selected photo could not be decoded."
             case .imageTooLarge: "The photo is larger than the 10 MB widget asset limit after compression."
-            case .sharedContainerUnavailable: "The Widget Studio shared container is unavailable. Check the App Group entitlements."
+            case .sharedContainerUnavailable: "The Widget Syntax shared container is unavailable. Check the App Group entitlements."
             }
         }
     }

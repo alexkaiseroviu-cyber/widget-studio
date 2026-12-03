@@ -12,7 +12,7 @@ private struct WidgetStudioEntry: TimelineEntry {
 
 private struct WidgetStudioProvider: TimelineProvider {
     func placeholder(in context: Context) -> WidgetStudioEntry {
-        WidgetStudioEntry(date: .now, document: WidgetDesignDocument(name: "Widget Studio", elements: [
+        WidgetStudioEntry(date: .now, document: WidgetDesignDocument(name: "Widget Syntax", elements: [
             DesignElement(kind: .text, frame: .init(x: 0.1, y: 0.12, width: 0.8, height: 0.3), content: "Your widget", style: ElementStyle(fontSize: 22, fontWeight: "bold"))
         ]), batteryLevel: nil)
     }
@@ -63,10 +63,11 @@ private struct WidgetStudioWidgetView: View {
     }
 
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: "square.grid.2x2.fill").font(.title2)
-            Text("Widget Studio").font(.headline)
-            Text("Open the app and publish a design.").font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 7) {
+            WidgetSyntaxWordmark()
+            Text("Open the app and publish a design.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding()
@@ -273,12 +274,16 @@ private extension Color {
 struct WidgetStudioWidget: Widget {
     let kind = "WidgetStudioWidget"
 
+    init() {
+        WidgetSyntaxFont.register()
+    }
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: WidgetStudioProvider()) { entry in
             WidgetStudioWidgetView(entry: entry)
         }
-        .configurationDisplayName("Widget Studio")
-        .description("Displays your latest published Widget Studio design.")
+        .configurationDisplayName("Widget Syntax")
+        .description("Displays your latest published Widget Syntax design.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
                             .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
