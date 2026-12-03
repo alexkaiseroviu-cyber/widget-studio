@@ -31,8 +31,23 @@ final class WidgetStudioSmokeTests: XCTestCase {
         let backgroundHeading = app.staticTexts["CANVAS BACKGROUND"]
         XCTAssertTrue(backgroundHeading.waitForExistence(timeout: 5), "The canvas background controls should exist below the canvas.")
         attachScreenshot(of: app, named: "02-widget-editor-top")
-        editorScrollView.swipeUp()
-        XCTAssertTrue(backgroundHeading.isHittable, "The canvas background controls should be reachable by scrolling.")
+        let backgroundPicker = app.segmentedControls["Background fill"]
+        XCTAssertTrue(backgroundPicker.waitForExistence(timeout: 5), "The canvas background fill control should exist.")
+
+        for _ in 0..<4 {
+            let pickerFrame = backgroundPicker.frame
+            if backgroundPicker.isHittable,
+               editorScrollView.frame.intersects(pickerFrame),
+               app.frame.intersects(pickerFrame) {
+                break
+            }
+            editorScrollView.swipeUp()
+        }
+
+        XCTAssertTrue(backgroundHeading.isHittable, "The canvas background heading should be reachable by scrolling.")
+        XCTAssertTrue(backgroundPicker.isHittable, "The canvas background fill control should be visible and interactive after scrolling.")
+        XCTAssertTrue(editorScrollView.frame.intersects(backgroundPicker.frame), "The background control should be inside the editor's visible scroll viewport.")
+        backgroundPicker.tap()
         attachScreenshot(of: app, named: "03-widget-editor-scrolled")
     }
 
