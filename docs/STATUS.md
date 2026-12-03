@@ -11,6 +11,7 @@ Last updated: 2026-12-03
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
+- Battery telemetry and WidgetKit rendering passed CI runs #42–#44, including Swift package tests, iOS app/widget compilation, and simulator artifact upload.
 
 ## Implemented
 
@@ -30,7 +31,8 @@ Last updated: 2026-12-03
 - Layer list with selection, visibility, duplication, deletion, and z-order changes.
 - Canvas drag/move and resize gestures, 2.5% snapping, and frame boundary clamping.
 - Undo/redo history bounded to 60 document snapshots.
-- Add text, shapes, symbols, progress indicators, gauges, countdowns, and images.
+- Add text, shapes, symbols, progress indicators, gauges, charts, countdowns, and images.
+- Chart inspector supports line/bar selection and up to 24 comma-separated numeric points; chart preview renders with Swift Charts.
 - Inspector controls for text content, font size, opacity, normalized frame values, image fit/crop mode, and nine-position image alignment.
 - Color controls for canvas background and selected element foreground/fill.
 - Inspector controls include text font weight/typeface, shape corner radius and border width/color, canvas and shape solid/gradient fills with adjustable stops/angle, and element shadow color/blur/offsets.
@@ -42,7 +44,7 @@ Last updated: 2026-12-03
 - Document-driven rendering from the App Group shared container.
 - Battery elements render the last-known device battery percentage shared by the app, with a clear prompt when no reading is available.
 - Supports all seven WidgetKit families.
-- Renders visible text, shapes, symbols, progress, gauges, countdowns, clock/date, dividers, and imported image assets.
+- Renders visible text, shapes, symbols, progress, gauges, line/bar charts, countdowns, clock/date, dividers, and imported image assets.
 - Supports solid/gradient backgrounds, shape fills, text typography, element shadows, image fit/crop mode, and crop alignment.
 - Countdown uses WidgetKit-compatible timer text for live display.
 
@@ -69,8 +71,8 @@ Therefore:
 
 - Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
 - App Group entitlements use placeholder identifiers until Apple Developer setup is funded.
-- Battery telemetry is implemented as a last-known snapshot: the iOS app enables UIDevice battery monitoring, writes the reading to App Group defaults, and requests WidgetKit timeline reloads when the app is active or battery notifications arrive. The widget renders the stored percentage; it does not poll continuously in the background. CI validation is pending.
-- Chart rendering is currently a placeholder, not a live chart data pipeline.
+- Battery telemetry is implemented and simulator-build verified as a last-known snapshot: the iOS app enables UIDevice battery monitoring, writes the reading to App Group defaults, and requests WidgetKit timeline reloads when the app is active or battery notifications arrive. The widget renders the stored percentage; it does not poll continuously in the background. Physical-device refresh behavior remains untested.
+- Chart data model, parsing, editor controls, editor preview, and WidgetKit line/bar rendering have been implemented. Chart CI validation is in progress; physical-device visual QA remains outstanding.
 - Supabase end-to-end runtime behavior requires signed-in simulator/device validation.
 - Cloud deletion propagation, robust conflict-resolution UI, and automatic background sync are not complete.
 - Image binary garbage collection and remote storage cleanup for assets no longer referenced are future work.
