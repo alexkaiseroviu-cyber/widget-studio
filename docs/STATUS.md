@@ -6,14 +6,20 @@ Last updated: 2026-12-03
 
 - Repository: `alexkaiseroviu-cyber/widget-studio` (public; visibility verified on 2026-12-03).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
-- The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #166, commit `f44d97c581008b64b75275534bf5622cbf831bff`; all 58 Swift tests passed, Xcode project generation and package resolution succeeded, the iOS app and WidgetKit extension simulator build succeeded, and the simulator artifact uploaded successfully.
+- The GitHub Actions workflow runs Swift package tests, generates the Xcode project, resolves dependencies, validates generated and packaged WidgetKit metadata, builds the app and extension, launches the app in an iPhone Simulator UI smoke test, exports screenshots, and uploads the `WidgetStudio-Simulator-Demo` artifact.
+- Latest post-merge verification: run #184 (commit `5083d5f3ac044bf720d3c0ae1cab24520ca0918b`) is in progress. Swift tests, project generation, dependency resolution, generated metadata validation, app/extension compilation, and packaged extension metadata validation have passed; the simulator UI smoke test and evidence upload are still pending. Do not mark this run successful until its final conclusion is `success`.
 - Earlier hosted-runner allocation failures (runs #72–#83) were resolved after repository visibility was changed to public. Runs #155 and #156 confirm that GitHub-hosted macOS runner allocation and the full simulator pipeline are working.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
 - Battery telemetry and WidgetKit rendering passed CI runs #42–#45, including Swift package tests, iOS app/widget compilation, and simulator artifact upload.
 - Chart data model, parser, editor controls, Swift Charts editor preview, and WidgetKit line/bar rendering all passed CI runs #45–#50. Each workflow completed successfully, including app and widget compilation and simulator artifact upload. Run #50 additionally passed malformed/non-finite input handling and chart document-persistence regression tests.
+
+## Current CI run-retention policy
+
+- The workflow intentionally has no concurrency group. GitHub concurrency permits only one running and one pending run per group; additional commits can replace the pending run even when cancellation of the running job is disabled.
+- Do not restore workflow-level concurrency or manually dispatch duplicate runs. Let push and pull-request events start their own validation.
+- The required check is named `Tests and iOS simulator demo`; the workflow includes generated/packaged extension metadata checks, simulator UI smoke testing, screenshot export, and demo artifact upload.
 
 ## Implemented
 
@@ -127,10 +133,6 @@ Therefore:
 - The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
 - The selector and preview integration are simulator-build verified in successful run #156.
 
-## CI queue management
-
-- The iOS build workflow assigns each run a unique concurrency group and sets `cancel-in-progress: false`, so new commits do not cancel queued or running builds.
-- This applies to runs created with the updated workflow configuration; already queued historical runs may still need to drain.
 
 ## Image corner-radius parity
 
@@ -200,10 +202,6 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
 - The new selector and visual parity change require the current GitHub Actions simulator build to complete before they can be marked build-verified.
 
-## CI queue management
-
-- The iOS build workflow now uses a shared concurrency group and cancels superseded runs, so the newest commit is prioritized instead of allowing every intermediate push to build serially.
-- This applies to runs created with the updated workflow configuration; already queued historical runs may still need to drain.
 
 ## Known limitations and remaining validation
 
