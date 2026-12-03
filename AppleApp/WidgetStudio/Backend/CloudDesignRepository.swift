@@ -2,6 +2,20 @@ import Foundation
 import Supabase
 import WidgetCore
 
+enum CloudDesignRepositoryError: LocalizedError {
+    case invalidLocalDesign(UUID)
+    case invalidRemoteDesign(UUID)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidLocalDesign(let id):
+            "Design \(id.uuidString) failed validation and was not uploaded."
+        case .invalidRemoteDesign(let id):
+            "Cloud design \(id.uuidString) failed integrity checks and was ignored."
+        }
+    }
+}
+
 /// Authenticated, owner-scoped persistence. Supabase RLS remains the authority
 /// for row ownership; this client never receives a service-role credential.
 struct CloudDesignRepository {
@@ -28,6 +42,10 @@ struct CloudDesignRepository {
     }
 
     func save(_ document: WidgetDesignDocument) async throws {
+        let issues = DesignValidator.validate(document)
+        guard issues.isEmpty else {
+            throw CloudDesignRepositoryError.invalidLocalDesign(document.id)
+        }
         let userID = try await currentUserID()
         let record = CloudDesignRecord(
             id: document.id,
@@ -133,13 +151,28 @@ struct CloudDesignRepository {
     }
 
     func fetchAll() async throws -> [WidgetDesignDocument] {
+        let userID = try await currentUserID()
+        // The SELECT RLS policy also exposes public designs. A personal sync must
+        // explicitly scope its query to the signed-in owner or it will import
+        // other users' public records into this user's editable library.
         let records: [CloudDesignRecord] = try await client
             .from("designs")
             .select()
+            .eq("user_id", value: userID)
             .order("updated_at", ascending: false)
             .execute()
             .value
-        return records.map(\.document)
+        return try records.map { record in
+            let document = record.document
+            guard record.id == document.id,
+                  record.name == document.name,
+                  record.schemaVersion == document.schemaVersion,
+                  record.family == document.family.rawValue,
+                  DesignValidator.validate(document).isEmpty else {
+                throw CloudDesignRepositoryError.invalidRemoteDesign(record.id)
+            }
+            return document
+        }
     }
 
     func saveDeletion(designID: UUID, deletedAt: Date) async throws {
