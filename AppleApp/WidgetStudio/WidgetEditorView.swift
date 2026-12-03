@@ -28,11 +28,13 @@ struct WidgetEditorView: View {
         ScrollView(.vertical) {
             VStack(spacing: 12) {
                 editorToolbar
+                // Keep global canvas styling above the large preview so it is
+                // immediately discoverable and does not require scrolling past it.
+                backgroundInspector
                 WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                     .aspectRatio(canvasAspect, contentMode: .fit)
                     .frame(maxWidth: 520)
                     .padding(.horizontal)
-                backgroundInspector
                 if showingLayers { layerPanel }
                 if showingInspector, let index = selectedIndex { inspector(for: index) }
             }
@@ -406,17 +408,32 @@ struct WidgetEditorView: View {
     private var backgroundInspector: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            Picker("Background fill", selection: backgroundGradientModeBinding) {
-                Text("Solid").tag(false)
-                Text("Gradient").tag(true)
+            // Use two flexible buttons instead of a segmented Picker. SwiftUI's
+            // segmented control can retain an intrinsic width larger than the
+            // editor viewport (especially with accessibility text sizing).
+            HStack(spacing: 8) {
+                backgroundModeButton("Solid", isGradient: false)
+                backgroundModeButton("Gradient", isGradient: true)
             }
-            .pickerStyle(.segmented)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
-                HStack {
-                    ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
-                    Spacer()
-                    ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Start").font(.caption)
+                        ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("End").font(.caption)
+                        ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
+                .frame(maxWidth: .infinity)
                 HStack {
                     Text("Angle").font(.caption)
                     Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
@@ -429,7 +446,26 @@ struct WidgetEditorView: View {
                 ColorPicker("Background", selection: backgroundColorBinding)
             }
         }
+        // The vertical ScrollView can otherwise size this inspector to the
+        // segmented picker's intrinsic width. Pin it to the viewport first.
         .padding(.horizontal, 18)
+        .containerRelativeFrame(.horizontal)
+    }
+
+    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
+        let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
+        return Button {
+            backgroundGradientModeBinding.wrappedValue = isGradient
+        } label: {
+            Text(title)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .tint(isSelected ? .accentColor : .secondary)
+        .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var backgroundGradientModeBinding: Binding<Bool> {
