@@ -308,7 +308,7 @@ final class DesignStore {
     }
 }
 
-private struct DesignSyncConflictRecord: Codable, Identifiable {
+struct DesignSyncConflictRecord: Codable, Identifiable {
     var id: UUID { designID }
     let designID: UUID
     let baseline: WidgetDesignDocument
