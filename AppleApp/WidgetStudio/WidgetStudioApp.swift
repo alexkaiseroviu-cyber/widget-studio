@@ -14,8 +14,12 @@ struct WidgetStudioApp: App {
             DesignLibraryView()
                 .environment(store)
                 .preferredColorScheme(.dark)
+                .task { store.scheduleAutomaticSync() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.refreshBatterySnapshot() }
+                    if phase == .active {
+                        store.refreshBatterySnapshot()
+                        store.scheduleAutomaticSync()
+                    }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
                     store.refreshBatterySnapshot()
@@ -46,6 +50,7 @@ final class DesignStore {
     }
     var cloudMessage: String?
     var isCloudSyncing = false
+    private var automaticSyncTask: Task<Void, Never>?
 
     init() {
         load()
@@ -107,6 +112,7 @@ final class DesignStore {
         designs.insert(document, at: 0)
         save()
         publish(document)
+        scheduleAutomaticSync()
     }
 
     func update(_ document: WidgetDesignDocument) {
@@ -114,6 +120,7 @@ final class DesignStore {
         designs[index] = document
         save()
         publish(document)
+        scheduleAutomaticSync()
     }
 
     /// Publishes the edited design to the shared app-group container for WidgetKit.
@@ -137,6 +144,18 @@ final class DesignStore {
         } else {
             sharedDefaults?.removeObject(forKey: WidgetPublication.defaultsKey)
             WidgetCenter.shared.reloadAllTimelines()
+        }
+        scheduleAutomaticSync()
+    }
+
+    /// Debounces local edits and syncs only when the user has an authenticated cloud session.
+    /// A short delay prevents rapid editor gestures from generating a request per frame.
+    func scheduleAutomaticSync() {
+        automaticSyncTask?.cancel()
+        automaticSyncTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self, await self.cloud.hasSession() else { return }
+            await self.syncCloud()
         }
     }
 
