@@ -27,7 +27,8 @@ Last updated: 2026-12-03
 - Appearance model: solid and linear-gradient fills, foreground and border colors, border width, corner radius, opacity, shadows, typography, and font design.
 - Persistent groups, asset references, and saved-style data structures.
 - JSON codec and design validation.
-- Added opt-in validated JSON import/export APIs: `decodeValidated` rejects decoded documents with schema or integrity issues, and `encodeValidated` prevents exporting invalid documents while preserving the permissive legacy `decode`/`encode` APIs for existing stored data. Regression tests cover valid round-trip, invalid import, and invalid export. CI verification pending.
+- Added opt-in validated JSON import/export APIs: `decodeValidated` rejects decoded documents with schema or integrity issues, and `encodeValidated` prevents exporting invalid documents while preserving the permissive legacy `decode`/`encode` APIs for existing stored data. Regression tests cover valid round-trip, invalid import, and invalid export. Swift package tests passed in CI runs #85–#87; full iOS build/artifact stages were still running at last inspection.
+- Added built-in template integrity reporting (`TemplateCatalog.validationIssues`) and regression coverage asserting all seven templates validate, and cloned designs receive independent document/element IDs while preserving family and element structure. New CI verification pending.
 - Progress parsing supports normalized fractions and percentage values with clamping.
 - Countdown date parsing and ISO-8601 serialization.
 
