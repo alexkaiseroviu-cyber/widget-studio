@@ -1,0 +1,529 @@
+import SwiftUI
+import PhotosUI
+import UIKit
+import WidgetCore
+
+struct WidgetEditorView: View {
+    @State private var document: WidgetDesignDocument
+    @State private var selectedID: UUID?
+    @State private var undoStack: [WidgetDesignDocument] = []
+    @State private var redoStack: [WidgetDesignDocument] = []
+    @State private var showingLayers = true
+    @State private var showingInspector = true
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var isImportingPhoto = false
+    @State private var photoImportError: String?
+    let onSave: (WidgetDesignDocument) -> Void
+
+    init(initialDocument: WidgetDesignDocument, onSave: @escaping (WidgetDesignDocument) -> Void) {
+        _document = State(initialValue: initialDocument)
+        self.onSave = onSave
+    }
+
+    private var selectedIndex: Int? { document.elements.firstIndex { $0.id == selectedID } }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            editorToolbar
+            WidgetCanvas(document: $document, selectedID: $selectedID, onGestureBegin: checkpoint)
+                .aspectRatio(canvasAspect, contentMode: .fit)
+                .frame(maxWidth: 520)
+                .padding(.horizontal)
+            if showingLayers { layerPanel }
+            if showingInspector, let index = selectedIndex { inspector(for: index) }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 8)
+        .navigationTitle(document.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(undoStack.isEmpty)
+                Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(redoStack.isEmpty)
+                Button { commitAndSave() } label: { Image(systemName: "square.and.arrow.down") }
+            }
+        }
+        .onChange(of: selectedPhoto) { _, item in
+            guard let item else { return }
+            Task { await importPhoto(item) }
+        }
+        .alert("Image import failed", isPresented: Binding(get: { photoImportError != nil }, set: { if !$0 { photoImportError = nil } })) {
+            Button("OK", role: .cancel) { photoImportError = nil }
+        } message: { Text(photoImportError ?? "Unknown error") }
+        .onChange(of: document) { _, changed in
+            var snapshot = changed
+            snapshot.updatedAt = .now
+            onSave(snapshot)
+        }
+    }
+
+    private var editorToolbar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { addText() } label: { Label("Text", systemImage: "textformat") }
+                Button { addShape() } label: { Label("Shape", systemImage: "square") }
+                Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
+                PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                    if isImportingPhoto { ProgressView() }
+                    else { Label(selectedIndex.map { document.elements[$0].kind == .image } == true ? "Replace Image" : "Image", systemImage: "photo.badge.plus") }
+                }.disabled(isImportingPhoto)
+                Divider().frame(height: 24)
+                Button { showingLayers.toggle() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
+                Button { showingInspector.toggle() } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
+            }
+            .buttonStyle(.bordered)
+            .padding(.horizontal)
+        }
+    }
+
+    private var layerPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("LAYERS").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(document.elements.count) items").font(.caption2).foregroundStyle(.tertiary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(document.elements.reversed()) { element in
+                        HStack(spacing: 7) {
+                            Image(systemName: icon(for: element.kind)).foregroundStyle(selectedID == element.id ? .cyan : .secondary)
+                            Text(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content).lineLimit(1).frame(maxWidth: 100)
+                            Button { toggleVisibility(element.id) } label: { Image(systemName: element.isVisible ? "eye" : "eye.slash") }
+                                .buttonStyle(.plain).foregroundStyle(.secondary)
+                        }
+                        .font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(selectedID == element.id ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedID == element.id ? Color.cyan.opacity(0.7) : .clear, lineWidth: 1))
+                        .onTapGesture { selectedID = element.id }
+                        .contextMenu {
+                            Button("Move Forward", systemImage: "square.stack.3d.up") { moveLayer(element.id, direction: 1) }
+                            Button("Move Backward", systemImage: "square.stack.3d.down") { moveLayer(element.id, direction: -1) }
+                            Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(element.id) }
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(element.id) }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    private func inspector(for index: Int) -> some View {
+        let element = document.elements[index]
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("INSPECTOR").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Spacer()
+                Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(.cyan)
+            }
+            if element.kind == .text || element.kind == .countdown {
+                TextField("Content", text: binding(for: index, keyPath: \.content)).textFieldStyle(.roundedBorder)
+            }
+            if element.kind == .image {
+                Picker("Image fit", selection: imageModeBinding(for: index)) {
+                    Text("Fill / Crop").tag(ImageContentMode.fill)
+                    Text("Fit / Contain").tag(ImageContentMode.fit)
+                }
+                .pickerStyle(.segmented)
+                Picker("Crop position", selection: imageAlignmentBinding(for: index)) {
+                    ForEach(ImageAlignment.allCases) { alignment in
+                        Text(alignment.title).tag(alignment)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            if element.kind == .text {
+                HStack {
+                    Text("Font size").font(.caption)
+                    Slider(value: binding(for: index, keyPath: \.style.fontSize), in: 8...64, step: 1)
+                    Text("\(Int(element.style.fontSize))").font(.caption.monospacedDigit()).frame(width: 28)
+                }
+            }
+            HStack {
+                Text("Opacity").font(.caption)
+                Slider(value: binding(for: index, keyPath: \.style.opacity), in: 0...1, step: 0.05)
+                Text("\(Int(element.style.opacity * 100))%").font(.caption.monospacedDigit()).frame(width: 38)
+            }
+            HStack(spacing: 10) {
+                frameField("X", value: binding(for: index, keyPath: \.frame.x))
+                frameField("Y", value: binding(for: index, keyPath: \.frame.y))
+                frameField("W", value: binding(for: index, keyPath: \.frame.width))
+                frameField("H", value: binding(for: index, keyPath: \.frame.height))
+            }
+            HStack {
+                Button("Send Back", systemImage: "square.2.layers.3d.down.backward") { moveLayer(element.id, direction: -1) }.disabled(index == 0)
+                Button("Bring Forward", systemImage: "square.2.layers.3d.up.forward") { moveLayer(element.id, direction: 1) }.disabled(index == document.elements.count - 1)
+                Spacer()
+                Button("Delete", systemImage: "trash", role: .destructive) { delete(element.id) }
+            }.font(.caption)
+        }
+        .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
+    }
+
+    private func imageModeBinding(for index: Int) -> Binding<ImageContentMode> {
+        Binding(get: { document.elements[index].imageContentMode ?? .fill }, set: { value in
+            checkpoint(); document.elements[index].imageContentMode = value; commitAndSave()
+        })
+    }
+
+    private func imageAlignmentBinding(for index: Int) -> Binding<ImageAlignment> {
+        Binding(get: { document.elements[index].imageAlignment ?? .center }, set: { value in
+            checkpoint(); document.elements[index].imageAlignment = value; commitAndSave()
+        })
+    }
+
+    private func frameField(_ title: String, value: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            TextField(title, value: value, format: .number.precision(.fractionLength(2)))
+                .keyboardType(.decimalPad).textFieldStyle(.roundedBorder).font(.caption.monospacedDigit())
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func binding<Value>(for index: Int, keyPath: WritableKeyPath<DesignElement, Value>) -> Binding<Value> {
+        Binding(get: { document.elements[index][keyPath: keyPath] }, set: { newValue in
+            checkpoint(); document.elements[index][keyPath: keyPath] = newValue
+            clampFrame(at: index)
+        })
+    }
+
+    private var canvasAspect: CGFloat {
+        switch document.family {
+        case .systemSmall, .accessoryCircular: 1
+        case .systemMedium, .accessoryRectangular: 1.9
+        case .systemLarge, .systemExtraLarge: 0.95
+        case .accessoryInline: 3.2
+        }
+    }
+
+    private func checkpoint() {
+        guard undoStack.last != document else { return }
+        undoStack.append(document)
+        if undoStack.count > 60 { undoStack.removeFirst() }
+        redoStack.removeAll()
+    }
+
+    private func undo() {
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(document); document = previous
+        if !document.elements.contains(where: { $0.id == selectedID }) { selectedID = nil }
+    }
+
+    private func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(document); document = next
+    }
+
+    private func commitAndSave() { document.updatedAt = .now; onSave(document) }
+
+    private func addText() {
+        checkpoint()
+        let item = DesignElement(kind: .text, frame: .init(x: 0.12, y: 0.14, width: 0.72, height: 0.22), content: "Your text", style: ElementStyle(foregroundHex: "#FFFFFF", fontSize: 20, fontWeight: "bold"))
+        document.elements.append(item); selectedID = item.id; commitAndSave()
+    }
+
+    private func addShape() {
+        checkpoint()
+        let item = DesignElement(kind: .shape, frame: .init(x: 0.18, y: 0.38, width: 0.64, height: 0.3), style: ElementStyle(fill: .linearGradient(stops: [.init(location: 0, hex: "#673AB7"), .init(location: 1, hex: "#03A9F4")], angleDegrees: 35), foregroundHex: "#673AB7", cornerRadius: 20))
+        document.elements.append(item); selectedID = item.id; commitAndSave()
+    }
+
+    @MainActor private func importPhoto(_ item: PhotosPickerItem) async {
+        isImportingPhoto = true
+        defer { isImportingPhoto = false; selectedPhoto = nil }
+        do {
+            guard let source = try await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: source) else {
+                throw PhotoImportError.invalidImage
+            }
+            let qualities: [CGFloat] = [0.88, 0.76, 0.62, 0.48, 0.32]
+            var encoded: Data?
+            for quality in qualities {
+                if let candidate = image.jpegData(compressionQuality: quality),
+                   candidate.count <= AssetFileStore.maximumAssetBytes {
+                    encoded = candidate
+                    break
+                }
+            }
+            guard let encoded else { throw PhotoImportError.imageTooLarge }
+            guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier) else {
+                throw PhotoImportError.sharedContainerUnavailable
+            }
+            let store = AssetFileStore(rootURL: container.appendingPathComponent("WidgetAssets", isDirectory: true))
+            let asset = try store.importData(encoded, mimeType: "image/jpeg")
+            checkpoint()
+            document.assets.removeAll { $0.id == asset.id }
+            document.assets.append(asset)
+            if let index = document.elements.firstIndex(where: { $0.id == selectedID && $0.kind == .image }) {
+                let previousAssetID = document.elements[index].assetID
+                document.elements[index].assetID = asset.id
+                if let previousAssetID,
+                   !document.elements.contains(where: { $0.id != document.elements[index].id && $0.assetID == previousAssetID }) {
+                    document.assets.removeAll { $0.id == previousAssetID }
+                }
+            } else {
+                let element = DesignElement(kind: .image,
+                    frame: .init(x: 0.12, y: 0.16, width: 0.76, height: 0.68),
+                    content: "", assetID: asset.id, imageContentMode: .fill, imageAlignment: .center)
+                document.elements.append(element)
+                selectedID = element.id
+            }
+            commitAndSave()
+        } catch {
+            photoImportError = error.localizedDescription
+        }
+    }
+
+    private enum PhotoImportError: LocalizedError {
+        case invalidImage, imageTooLarge, sharedContainerUnavailable
+        var errorDescription: String? {
+            switch self {
+            case .invalidImage: "The selected photo could not be decoded."
+            case .imageTooLarge: "The photo is larger than the 10 MB widget asset limit after compression."
+            case .sharedContainerUnavailable: "The Widget Studio shared container is unavailable. Check the App Group entitlements."
+            }
+        }
+    }
+
+    private func addSymbol() {
+        checkpoint()
+        let item = DesignElement(kind: .symbol, frame: .init(x: 0.38, y: 0.38, width: 0.24, height: 0.24), content: "star.fill", style: ElementStyle(foregroundHex: "#FFD166"))
+        document.elements.append(item); selectedID = item.id; commitAndSave()
+    }
+
+    private func toggleVisibility(_ id: UUID) {
+        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
+        checkpoint(); document.elements[index].isVisible.toggle(); commitAndSave()
+    }
+
+    private func moveLayer(_ id: UUID, direction: Int) {
+        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
+        let destination = index + direction
+        guard document.elements.indices.contains(destination) else { return }
+        checkpoint(); document.elements.swapAt(index, destination); commitAndSave()
+    }
+
+    private func duplicate(_ id: UUID) {
+        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
+        checkpoint()
+        var copy = document.elements[index]; copy.id = UUID(); copy.groupID = nil
+        copy.frame.x = min(1 - copy.frame.width, copy.frame.x + 0.04)
+        copy.frame.y = min(1 - copy.frame.height, copy.frame.y + 0.04)
+        document.elements.insert(copy, at: index + 1); selectedID = copy.id; commitAndSave()
+    }
+
+    private func delete(_ id: UUID) {
+        checkpoint()
+        let removedAssetIDs = Set(document.elements.filter { $0.id == id }.compactMap(\.assetID))
+        document.elements.removeAll { $0.id == id }
+        let stillReferenced = Set(document.elements.compactMap(\.assetID))
+        document.assets.removeAll { removedAssetIDs.contains($0.id) && !stillReferenced.contains($0.id) }
+        for index in document.groups.indices { document.groups[index].elementIDs.removeAll { $0 == id } }
+        document.groups.removeAll { $0.elementIDs.isEmpty }
+        selectedID = nil; commitAndSave()
+    }
+
+    private func clampFrame(at index: Int) {
+        var frame = document.elements[index].frame
+        frame.width = min(max(frame.width, 0.03), 1); frame.height = min(max(frame.height, 0.03), 1)
+        frame.x = min(max(frame.x, 0), 1 - frame.width); frame.y = min(max(frame.y, 0), 1 - frame.height)
+        document.elements[index].frame = frame
+    }
+
+    private func icon(for kind: ElementKind) -> String {
+        switch kind {
+        case .text: "textformat"
+        case .image: "photo"
+        case .shape: "square"
+        case .symbol: "star"
+        case .progress, .gauge: "chart.bar"
+        case .battery: "battery.75percent"
+        case .countdown, .clock: "timer"
+        case .date: "calendar"
+        case .divider: "line.3.horizontal"
+        case .chart: "chart.xyaxis.line"
+        }
+    }
+}
+
+private struct WidgetCanvas: View {
+    @Binding var document: WidgetDesignDocument
+    @Binding var selectedID: UUID?
+    let onGestureBegin: () -> Void
+    @State private var activeGestureID: UUID?
+    @State private var gestureStartFrames: [UUID: NormalizedRect] = [:]
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                background
+                ForEach(document.elements) { element in
+                    if element.isVisible { layer(element, canvasSize: geometry.size) }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 26))
+            .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
+        }
+    }
+
+    @ViewBuilder private var background: some View {
+        switch document.background {
+        case .solid(let hex): Color(hex: hex)
+        case .linearGradient(let stops, let angle):
+            LinearGradient(stops: stops.map { .init(color: Color(hex: $0.hex), location: $0.location) }, startPoint: gradientPoint(angle, start: true), endPoint: gradientPoint(angle, start: false))
+        }
+    }
+
+    private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
+        let isSelected = selectedID == element.id
+        return elementView(element)
+            .frame(width: canvasSize.width * element.frame.width, height: canvasSize.height * element.frame.height)
+            .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2), y: canvasSize.height * (element.frame.y + element.frame.height / 2))
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 5).stroke(.cyan, lineWidth: 1.5)
+                        .overlay(alignment: .bottomTrailing) {
+                            Circle().fill(.white).frame(width: 18, height: 18).overlay(Circle().stroke(.cyan, lineWidth: 2))
+                                .offset(x: 7, y: 7).highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
+                        }
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { selectedID = element.id }
+            .gesture(moveGesture(for: element, canvasSize: canvasSize))
+    }
+
+    private func moveGesture(for element: DesignElement, canvasSize: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                if activeGestureID != element.id {
+                    activeGestureID = element.id
+                    gestureStartFrames[element.id] = element.frame
+                    onGestureBegin()
+                }
+                if selectedID != element.id { selectedID = element.id }
+                guard let index = document.elements.firstIndex(where: { $0.id == element.id }),
+                      let start = gestureStartFrames[element.id] else { return }
+                document.elements[index].frame.x = min(snapped(min(max(0, start.x + value.translation.width / canvasSize.width), 1 - start.width)), 1 - start.width)
+                document.elements[index].frame.y = min(snapped(min(max(0, start.y + value.translation.height / canvasSize.height), 1 - start.height)), 1 - start.height)
+            }
+            .onEnded { _ in activeGestureID = nil; gestureStartFrames.removeValue(forKey: element.id) }
+    }
+
+    private func resizeGesture(for element: DesignElement, canvasSize: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { value in
+                if activeGestureID != element.id {
+                    activeGestureID = element.id
+                    gestureStartFrames[element.id] = element.frame
+                    onGestureBegin()
+                }
+                guard let index = document.elements.firstIndex(where: { $0.id == element.id }),
+                      let start = gestureStartFrames[element.id] else { return }
+                let width = min(max(start.width + value.translation.width / canvasSize.width, 0.05), 1 - start.x)
+                let height = min(max(start.height + value.translation.height / canvasSize.height, 0.05), 1 - start.y)
+                document.elements[index].frame.width = min(snapped(width), 1 - start.x)
+                document.elements[index].frame.height = min(snapped(height), 1 - start.y)
+            }
+            .onEnded { _ in activeGestureID = nil; gestureStartFrames.removeValue(forKey: element.id) }
+    }
+
+    private func snapped(_ value: Double) -> Double {
+        let grid = 0.025
+        return min(max((value / grid).rounded() * grid, 0), 1)
+    }
+
+    @ViewBuilder private func elementView(_ element: DesignElement) -> some View {
+        switch element.kind {
+        case .text:
+            Text(element.content).font(.system(size: element.style.fontSize, weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF")).minimumScaleFactor(0.5).lineLimit(3)
+        case .shape:
+            RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(shapeFill(element.style))
+                .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderHex == nil ? 0 : 1), lineWidth: element.style.borderWidth))
+        case .symbol:
+            Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .progress, .gauge: ProgressView(value: 0.65).tint(Color(hex: element.style.foregroundHex ?? "#38D9FF"))
+        case .battery: Label("72%", systemImage: "battery.75percent").foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .countdown: Text(element.content.isEmpty ? "Countdown" : element.content).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .clock: Text(Date.now, style: .time).font(.title.bold()).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .date: Text(Date.now, style: .date).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .divider: Rectangle().fill(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .image:
+            if let asset = document.assets.first(where: { $0.id == element.assetID }),
+               let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier),
+               AssetFileStore.isSafeFileName(asset.fileName),
+               let image = UIImage(contentsOfFile: container.appendingPathComponent("WidgetAssets", isDirectory: true).appendingPathComponent(asset.fileName).path) {
+                Image(uiImage: image).resizable()
+                    .aspectRatio(contentMode: element.imageContentMode == .fit ? .fit : .fill)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: imageAlignment(element.imageAlignment ?? .center))
+                    .clipped().opacity(element.style.opacity)
+            } else {
+                Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(.white.opacity(0.7)).padding(8)
+            }
+        case .chart: Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(.white.opacity(0.7)).padding(8)
+        }
+    }
+
+    private func imageAlignment(_ value: ImageAlignment) -> Alignment {
+        switch value {
+        case .topLeading: .topLeading
+        case .top: .top
+        case .topTrailing: .topTrailing
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        case .bottomLeading: .bottomLeading
+        case .bottom: .bottom
+        case .bottomTrailing: .bottomTrailing
+        }
+    }
+
+    private func shapeFill(_ style: ElementStyle) -> AnyShapeStyle {
+        if let fill = style.fill {
+            switch fill {
+            case .solid(let hex): return AnyShapeStyle(Color(hex: hex).opacity(style.opacity))
+            case .linearGradient(let stops, let angle):
+                return AnyShapeStyle(LinearGradient(stops: stops.map { .init(color: Color(hex: $0.hex), location: $0.location) }, startPoint: gradientPoint(angle, start: true), endPoint: gradientPoint(angle, start: false)).opacity(style.opacity))
+            }
+        }
+        return AnyShapeStyle(Color(hex: style.foregroundHex ?? "#4C6FFF").opacity(style.opacity))
+    }
+
+    private func gradientPoint(_ degrees: Double, start: Bool) -> UnitPoint {
+        let radians = degrees * .pi / 180, dx = cos(radians) / 2, dy = sin(radians) / 2
+        return start ? UnitPoint(x: 0.5 - dx, y: 0.5 - dy) : UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
+    }
+
+    private func fontWeight(_ value: String) -> Font.Weight {
+        switch value.lowercased() {
+        case "ultralight": .ultraLight
+        case "thin": .thin
+        case "light": .light
+        case "medium": .medium
+        case "semibold": .semibold
+        case "bold": .bold
+        case "heavy": .heavy
+        case "black": .black
+        default: .regular
+        }
+    }
+
+    private func fontDesign(_ value: String) -> Font.Design {
+        switch value.lowercased() {
+        case "rounded": .rounded
+        case "serif": .serif
+        case "monospaced": .monospaced
+        default: .default
+        }
+    }
+}
+
+private extension Color {
+    init(hex: String) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        let value = UInt64(cleaned, radix: 16) ?? 0x111318
+        self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
+    }
+}

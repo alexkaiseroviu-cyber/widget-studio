@@ -1,0 +1,43 @@
+name: WidgetStudio
+options:
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  WidgetStudioCore:
+    path: .
+  Supabase:
+    url: https://github.com/supabase/supabase-swift.git
+    from: 2.51.0
+targets:
+  WidgetStudio:
+    type: application
+    platform: iOS
+    sources:
+      - path: AppleApp/WidgetStudio
+    dependencies:
+      - package: WidgetStudioCore
+        product: WidgetCore
+      - package: Supabase
+        product: Supabase
+      - target: WidgetStudioWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.widgetstudio
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        SWIFT_VERSION: 6.0
+        CODE_SIGN_ENTITLEMENTS: AppleApp/WidgetStudio/Resources/WidgetStudio.entitlements
+  WidgetStudioWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AppleApp/WidgetExtension
+    dependencies:
+      - package: WidgetStudioCore
+        product: WidgetCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.widgetstudio.widget
+        SWIFT_VERSION: 6.0
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: AppleApp/WidgetExtension/Resources/WidgetStudioWidget.entitlements

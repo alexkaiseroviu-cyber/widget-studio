@@ -1,0 +1,209 @@
+import SwiftUI
+import WidgetKit
+import UIKit
+import WidgetCore
+
+private struct WidgetStudioEntry: TimelineEntry {
+    let date: Date
+    let document: WidgetDesignDocument?
+}
+
+private struct WidgetStudioProvider: TimelineProvider {
+    func placeholder(in context: Context) -> WidgetStudioEntry {
+        WidgetStudioEntry(date: .now, document: WidgetDesignDocument(name: "Widget Studio", elements: [
+            DesignElement(kind: .text, frame: .init(x: 0.1, y: 0.12, width: 0.8, height: 0.3), content: "Your widget", style: ElementStyle(fontSize: 22, fontWeight: "bold"))
+        ]))
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (WidgetStudioEntry) -> Void) {
+        completion(loadEntry())
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WidgetStudioEntry>) -> Void) {
+        completion(Timeline(entries: [loadEntry()], policy: .never))
+    }
+
+    private func loadEntry() -> WidgetStudioEntry {
+        let defaults = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier)
+        let document = defaults?.data(forKey: WidgetPublication.defaultsKey).flatMap {
+            try? WidgetPublication.decode($0)
+        }
+        return WidgetStudioEntry(date: .now, document: document)
+    }
+}
+
+private struct WidgetStudioWidgetView: View {
+    let entry: WidgetStudioEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let document = entry.document {
+                designView(document)
+            } else {
+                emptyState
+            }
+        }
+        .containerBackground(for: .widget) {
+            if let document = entry.document { background(for: document.background) }
+            else { Color(red: 0.07, green: 0.08, blue: 0.11) }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: "square.grid.2x2.fill").font(.title2)
+            Text("Widget Studio").font(.headline)
+            Text("Open the app and publish a design.").font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding()
+    }
+
+    private func designView(_ document: WidgetDesignDocument) -> some View {
+        GeometryReader { proxy in
+            ZStack {
+                background(for: document.background)
+                ForEach(document.elements.filter(\.isVisible)) { element in
+                    elementView(element)
+                        .frame(width: max(1, proxy.size.width * element.frame.width),
+                               height: max(1, proxy.size.height * element.frame.height))
+                        .position(x: proxy.size.width * (element.frame.x + element.frame.width / 2),
+                                  y: proxy.size.height * (element.frame.y + element.frame.height / 2))
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: family == .systemSmall || family == .systemMedium || family == .systemLarge ? 20 : 12))
+    }
+
+    @ViewBuilder private func background(for fill: FillStyle) -> some View {
+        switch fill {
+        case .solid(let hex): Color(hex: hex)
+        case .linearGradient(let stops, let angle):
+            let colors = stops.sorted { $0.location < $1.location }.map { Color(hex: $0.hex) }
+            LinearGradient(colors: colors.isEmpty ? [Color(hex: "#111318")] : colors,
+                           startPoint: gradientStart(angle), endPoint: gradientEnd(angle))
+        }
+    }
+
+    private func shapeStyle(for fill: FillStyle) -> AnyShapeStyle {
+        switch fill {
+        case .solid(let hex): AnyShapeStyle(Color(hex: hex))
+        case .linearGradient(let stops, let angle):
+            let colors = stops.sorted { $0.location < $1.location }.map { Color(hex: $0.hex) }
+            return AnyShapeStyle(LinearGradient(colors: colors.isEmpty ? [Color(hex: "#111318")] : colors,
+                startPoint: gradientStart(angle), endPoint: gradientEnd(angle)))
+        }
+    }
+
+    @ViewBuilder private func elementView(_ element: DesignElement) -> some View {
+        let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
+        switch element.kind {
+        case .text:
+            Text(element.content).font(.system(size: min(max(element.style.fontSize, 8), 48), weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).minimumScaleFactor(0.45).lineLimit(4)
+        case .shape:
+            RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(element.style.fill.map { shapeStyle(for: $0) } ?? AnyShapeStyle(foreground))
+                .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))
+        case .symbol:
+            Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(foreground)
+        case .progress, .gauge:
+            ProgressView(value: 0.65).tint(foreground).progressViewStyle(.linear)
+        case .battery:
+            Label("72%", systemImage: "battery.75percent").foregroundStyle(foreground).font(.caption)
+        case .countdown:
+            Text(element.content.isEmpty ? "Countdown" : element.content).foregroundStyle(foreground).font(.caption)
+        case .clock:
+            Text(Date.now, style: .time).font(.system(size: min(max(element.style.fontSize, 12), 40), weight: .bold, design: .rounded)).foregroundStyle(foreground)
+        case .date:
+            Text(Date.now, style: .date).font(.caption).foregroundStyle(foreground)
+        case .divider:
+            Rectangle().fill(foreground).frame(height: max(1, element.style.borderWidth))
+        case .image:
+            if let asset = entry.document?.assets.first(where: { $0.id == element.assetID }),
+               let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier),
+               AssetFileStore.isSafeFileName(asset.fileName),
+               let image = UIImage(contentsOfFile: container.appendingPathComponent("WidgetAssets", isDirectory: true).appendingPathComponent(asset.fileName).path) {
+                Image(uiImage: image).resizable()
+                    .aspectRatio(contentMode: element.imageContentMode == .fit ? .fit : .fill)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: imageAlignment(element.imageAlignment ?? .center))
+                    .clipped().opacity(element.style.opacity)
+            } else {
+                Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(foreground.opacity(0.7))
+            }
+        case .chart:
+            Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(foreground)
+        }
+    }
+
+    private func imageAlignment(_ value: ImageAlignment) -> Alignment {
+        switch value {
+        case .topLeading: .topLeading
+        case .top: .top
+        case .topTrailing: .topTrailing
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        case .bottomLeading: .bottomLeading
+        case .bottom: .bottom
+        case .bottomTrailing: .bottomTrailing
+        }
+    }
+
+    private func fontWeight(_ value: String) -> Font.Weight {
+        switch value.lowercased() {
+        case "ultralight": .ultraLight
+        case "thin": .thin
+        case "light": .light
+        case "medium": .medium
+        case "semibold": .semibold
+        case "bold": .bold
+        case "heavy": .heavy
+        case "black": .black
+        default: .regular
+        }
+    }
+
+    private func fontDesign(_ value: String) -> Font.Design {
+        switch value.lowercased() {
+        case "rounded": .rounded
+        case "serif": .serif
+        case "monospaced": .monospaced
+        default: .default
+        }
+    }
+
+    private func gradientStart(_ degrees: Double) -> UnitPoint {
+        let radians = degrees * .pi / 180
+        return UnitPoint(x: 0.5 - cos(radians) / 2, y: 0.5 - sin(radians) / 2)
+    }
+
+    private func gradientEnd(_ degrees: Double) -> UnitPoint {
+        let radians = degrees * .pi / 180
+        return UnitPoint(x: 0.5 + cos(radians) / 2, y: 0.5 + sin(radians) / 2)
+    }
+}
+
+private extension Color {
+    init(hex: String) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        let value = UInt64(cleaned, radix: 16) ?? 0x111318
+        self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255,
+                  green: Double((value >> 8) & 0xFF) / 255,
+                  blue: Double(value & 0xFF) / 255, opacity: 1)
+    }
+}
+
+@main
+struct WidgetStudioWidget: Widget {
+    let kind = "WidgetStudioWidget"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: WidgetStudioProvider()) { entry in
+            WidgetStudioWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Widget Studio")
+        .description("Displays your latest published Widget Studio design.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
+                            .accessoryInline, .accessoryCircular, .accessoryRectangular])
+    }
+}

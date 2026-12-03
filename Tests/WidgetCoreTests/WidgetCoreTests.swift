@@ -1,0 +1,115 @@
+import XCTest
+@testable import WidgetCore
+
+final class WidgetCoreTests: XCTestCase {
+    func testDocumentRoundTripPreservesGroupsAssetsAndStyles() throws {
+        let asset = AssetReference(fileName: "cover.png", mimeType: "image/png", byteCount: 2048)
+        let groupID = UUID()
+        let element = DesignElement(kind: .image, frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8), assetID: asset.id, groupID: groupID)
+        let group = DesignGroup(id: groupID, name: "Hero", elementIDs: [element.id])
+        let document = WidgetDesignDocument(name: "Test", elements: [element], groups: [group], assets: [asset])
+        let restored = try DesignDocumentCodec.decode(DesignDocumentCodec.encode(document))
+        XCTAssertEqual(restored, document)
+        XCTAssertTrue(DesignValidator.validate(restored).isEmpty)
+    }
+
+    func testWidgetPublicationRoundTripUsesSharedDocumentContract() throws {
+        let document = WidgetDesignDocument(name: "Published", family: .systemMedium,
+            elements: [DesignElement(kind: .text, frame: .init(x: 0.1, y: 0.2, width: 0.7, height: 0.3), content: "Live")])
+        let data = try WidgetPublication.encode(document)
+        XCTAssertEqual(try WidgetPublication.decode(data), document)
+        XCTAssertEqual(WidgetPublication.appGroupIdentifier, "group.com.example.widgetstudio")
+        XCTAssertEqual(WidgetPublication.defaultsKey, "widgetstudio.published-design.v1")
+    }
+
+    func testImageCropSettingsRoundTrip() throws {
+        let element = DesignElement(kind: .image,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8),
+            assetID: UUID(), imageContentMode: .fit, imageAlignment: .bottomTrailing)
+        let document = WidgetDesignDocument(name: "Image crop", elements: [element])
+        let restored = try DesignDocumentCodec.decode(DesignDocumentCodec.encode(document))
+        XCTAssertEqual(restored.elements.first?.imageContentMode, .fit)
+        XCTAssertEqual(restored.elements.first?.imageAlignment, .bottomTrailing)
+    }
+
+    func testLegacyImageElementWithoutCropSettingsStillDecodes() throws {
+        let element = DesignElement(kind: .image,
+            frame: .init(x: 0, y: 0, width: 1, height: 1), assetID: UUID())
+        let encoded = try DesignDocumentCodec.encode(.init(name: "Legacy", elements: [element]))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var elements = try XCTUnwrap(object["elements"] as? [[String: Any]])
+        elements[0].removeValue(forKey: "imageContentMode")
+        elements[0].removeValue(forKey: "imageAlignment")
+        object["elements"] = elements
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try DesignDocumentCodec.decode(legacyData)
+        XCTAssertNil(decoded.elements.first?.imageContentMode)
+        XCTAssertNil(decoded.elements.first?.imageAlignment)
+    }
+
+    func testRejectsOutOfBoundsFrame() {
+        let element = DesignElement(kind: .text, frame: .init(x: 0.8, y: 0.1, width: 0.4, height: 0.2))
+        let issues = DesignValidator.validate(.init(name: "Bad", elements: [element]))
+        XCTAssertTrue(issues.contains(.frameOutsideCanvas(element.id)))
+    }
+
+    func testRejectsMissingAsset() {
+        let element = DesignElement(kind: .image, frame: .init(x: 0, y: 0, width: 1, height: 1), assetID: UUID())
+        let issues = DesignValidator.validate(.init(name: "Bad", elements: [element]))
+        XCTAssertTrue(issues.contains(.missingAsset(element.id)))
+    }
+
+    func testRejectsInvalidOpacity() {
+        var style = ElementStyle()
+        style.opacity = 1.5
+        let element = DesignElement(kind: .shape, frame: .init(x: 0, y: 0, width: 1, height: 1), style: style)
+        XCTAssertTrue(DesignValidator.validate(.init(name: "Bad", elements: [element])).contains(.invalidOpacity(element.id)))
+    }
+    func testTemplateCatalogCoversEveryWidgetFamily() {
+        XCTAssertEqual(Set(TemplateCatalog.all.map(\.family)), Set(WidgetFamily.allCases))
+        XCTAssertEqual(TemplateCatalog.all.count, WidgetFamily.allCases.count)
+    }
+
+    func testTemplateCreatesIndependentEditableCopy() throws {
+        let template = try XCTUnwrap(TemplateCatalog.all.first)
+        let first = template.makeDesign()
+        let second = template.makeDesign()
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(first.family, template.family)
+        XCTAssertEqual(first.elements.count, template.document.elements.count)
+        XCTAssertNotEqual(first.elements.first?.id, second.elements.first?.id)
+        XCTAssertTrue(DesignValidator.validate(first).isEmpty)
+        XCTAssertTrue(DesignValidator.validate(second).isEmpty)
+    }
+
+
+    func testAssetFileStoreRoundTripAndSafeNames() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = AssetFileStore(rootURL: root)
+        let bytes = Data([0xFF, 0xD8, 0xFF, 0x00, 0x01])
+        let asset = try store.importData(bytes, mimeType: "image/jpeg")
+        XCTAssertEqual(asset.mimeType, "image/jpeg")
+        XCTAssertEqual(asset.byteCount, bytes.count)
+        XCTAssertEqual(try store.data(for: asset), bytes)
+        XCTAssertTrue(AssetFileStore.isSafeFileName(asset.fileName))
+        XCTAssertFalse(AssetFileStore.isSafeFileName("../outside.jpg"))
+        try store.remove(asset)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try store.url(for: asset).path))
+    }
+
+    func testAssetFileStoreRejectsUnsupportedAndOversizedData() {
+        let store = AssetFileStore(rootURL: FileManager.default.temporaryDirectory)
+        XCTAssertThrowsError(try store.importData(Data([1]), mimeType: "image/gif"))
+        XCTAssertThrowsError(try store.importData(Data(), mimeType: "image/png"))
+        XCTAssertThrowsError(try store.importData(Data(repeating: 0, count: AssetFileStore.maximumAssetBytes + 1), mimeType: "image/png"))
+    }
+
+    func testRejectsInconsistentGroupMembership() {
+        let groupID = UUID()
+        let element = DesignElement(kind: .text, frame: .init(x: 0, y: 0, width: 0.5, height: 0.5))
+        let group = DesignGroup(id: groupID, name: "Broken", elementIDs: [element.id])
+        let issues = DesignValidator.validate(.init(name: "Bad", elements: [element], groups: [group]))
+        XCTAssertTrue(issues.contains(.inconsistentGroupMembership(element.id)))
+    }
+}
