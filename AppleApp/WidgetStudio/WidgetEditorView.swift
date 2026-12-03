@@ -121,42 +121,84 @@ struct WidgetEditorView: View {
 
     private var layerPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("LAYERS").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(document.elements.count) items").font(.caption2).foregroundStyle(.tertiary)
-            }
+            layerPanelHeader
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(document.elements.reversed()) { element in
-                        HStack(spacing: 7) {
-                            Image(systemName: icon(for: element.kind)).foregroundStyle(selectedID == element.id ? .cyan : .secondary)
-                            Text(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content).lineLimit(1).frame(maxWidth: 100)
-                            Button { toggleVisibility(element.id) } label: { Image(systemName: element.isVisible ? "eye" : "eye.slash") }
-                                .accessibilityLabel(element.isVisible ? "Hide layer" : "Show layer")
-                                .accessibilityHint("Changes whether this layer appears in the widget")
-                                .buttonStyle(.plain).foregroundStyle(.secondary)
-                        }
-                        .font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
-                        .background(selectedID == element.id ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedID == element.id ? Color.cyan.opacity(0.7) : .clear, lineWidth: 1))
-                        .onTapGesture { selectedID = element.id }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityLabel("Layer: \(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
-                        .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { selectedID = element.id }
-                        .contextMenu {
-                            Button("Move Forward", systemImage: "square.stack.3d.up") { moveLayer(element.id, direction: 1) }
-                            Button("Move Backward", systemImage: "square.stack.3d.down") { moveLayer(element.id, direction: -1) }
-                            Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(element.id) }
-                            Button("Delete", systemImage: "trash", role: .destructive) { delete(element.id) }
-                        }
+                        layerRow(element)
                     }
                 }
             }
         }
         .padding(.horizontal)
+    }
+
+    private var layerPanelHeader: some View {
+        HStack {
+            Text("LAYERS")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text("\\(document.elements.count) items")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private func layerRow(_ element: DesignElement) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon(for: element.kind))
+                .foregroundStyle(selectedID == element.id ? Color.cyan : Color.secondary)
+            Text(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)
+                .lineLimit(1)
+                .frame(maxWidth: 100)
+            Button {
+                toggleVisibility(element.id)
+            } label: {
+                Image(systemName: element.isVisible ? "eye" : "eye.slash")
+            }
+            .accessibilityLabel(element.isVisible ? "Hide layer" : "Show layer")
+            .accessibilityHint("Changes whether this layer appears in the widget")
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            selectedID == element.id
+                ? Color.cyan.opacity(0.16)
+                : Color.white.opacity(0.06),
+            in: RoundedRectangle(cornerRadius: 10)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(
+                    selectedID == element.id ? Color.cyan.opacity(0.7) : Color.clear,
+                    lineWidth: 1
+                )
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .onTapGesture { selectedID = element.id }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Layer: \\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
+        .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { selectedID = element.id }
+        .contextMenu {
+            Button("Move Forward", systemImage: "square.stack.3d.up") {
+                moveLayer(element.id, direction: 1)
+            }
+            Button("Move Backward", systemImage: "square.stack.3d.down") {
+                moveLayer(element.id, direction: -1)
+            }
+            Button("Duplicate", systemImage: "plus.square.on.square") {
+                duplicate(element.id)
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                delete(element.id)
+            }
+        }
     }
 
     private func inspector(for index: Int) -> some View {
