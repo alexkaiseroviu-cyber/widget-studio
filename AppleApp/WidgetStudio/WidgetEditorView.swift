@@ -822,7 +822,7 @@ struct WidgetEditorView: View {
             switch self {
             case .invalidImage: "The selected photo could not be decoded."
             case .imageTooLarge: "The photo is larger than the 10 MB widget asset limit after compression."
-            case .sharedContainerUnavailable: "The Widget Studio shared container is unavailable. Check the App Group entitlements."
+            case .sharedContainerUnavailable: "The Widget Syntax shared container is unavailable. Check the App Group entitlements."
             }
         }
     }
