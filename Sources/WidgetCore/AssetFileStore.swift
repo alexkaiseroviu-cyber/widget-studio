@@ -44,7 +44,7 @@ public struct AssetFileStore: Sendable {
     }
 
     public func url(for asset: AssetReference) throws -> URL {
-        guard Self.isSafeFileName(asset.fileName) else { throw AssetFileStoreError.invalidFileName }
+        guard Self.isValidAssetReference(asset) else { throw AssetFileStoreError.invalidFileName }
         return rootURL.appendingPathComponent(asset.fileName, isDirectory: false)
     }
 
