@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #50, commit `c6d56c3cf61a1084f6860762d9d3af5cea4e4432`; succeeded.
+- Latest fully verified build: GitHub Actions run #54, commit `bdad66355278a8a2ced12033d0cc548f4f81bd32`; succeeded.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
@@ -56,6 +56,9 @@ Last updated: 2026-12-03
 - iOS client uses Supabase Swift SDK and a publishable key; no service-role key is embedded in source.
 - Email/password authentication and manual design sync client are implemented.
 - Cloud sync uploads/hydrates image assets and merges design records using update timestamps.
+- Durable deletion tombstones are stored locally and synchronized through the owner-scoped `design_deletions` table; tombstones suppress stale design copies during merge.
+- Migration `003_design_deletion_tombstones.sql` is applied to the Supabase project. The table, three owner-scoped RLS policies, and authenticated SELECT/INSERT/UPDATE grants were verified directly; Supabase security advisors returned no lints for this change.
+- Deletion propagation implementation passed simulator CI runs #53 and #54, including app and widget compilation and simulator artifact upload.
 - End-to-end authentication, Data API, and Storage operations from an actual signed-in iOS runtime remain unverified.
 
 ## Apple signing and distribution — deliberately deferred
@@ -75,7 +78,8 @@ Therefore:
 - Battery telemetry is implemented and simulator-build verified as a last-known snapshot: the iOS app enables UIDevice battery monitoring, writes the reading to App Group defaults, and requests WidgetKit timeline reloads when the app is active or battery notifications arrive. The widget renders the stored percentage; it does not poll continuously in the background. Physical-device refresh behavior remains untested.
 - Chart data model, parsing, editor controls, editor preview, and WidgetKit line/bar rendering are implemented and simulator-build verified in CI runs #46–#49. Additional malformed-input, non-finite input, and document-persistence regression tests passed in CI run #50. Physical-device visual QA remains outstanding.
 - Supabase end-to-end runtime behavior requires signed-in simulator/device validation.
-- Cloud deletion propagation, robust conflict-resolution UI, and automatic background sync are not complete.
+- Cloud deletion propagation is implemented and simulator-build verified; live multi-device deletion behavior still requires signed-in runtime testing.
+- Robust conflict-resolution UI and automatic background sync are not complete.
 - Image binary garbage collection and remote storage cleanup for assets no longer referenced are future work.
 - Accessibility, localization, performance, privacy review, and full release QA remain outstanding.
 
