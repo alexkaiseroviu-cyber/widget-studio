@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #64, commit `9c58ab45c03dd27e1d564a262c26954bfa36d490`; succeeded, including Swift tests, Xcode project generation, dependency resolution, app/widget compilation, and simulator artifact upload. Run #65 is validating the sync-status UI; run #66 is validating background-expiration cancellation checkpoints.
+- Latest fully verified build: GitHub Actions run #65, commit `4a35d2b80fb720e1533bc8e144c96efc4efd57ff`; succeeded, including Swift tests, Xcode project generation, dependency resolution, app/widget compilation, and simulator artifact upload. Run #66 is validating background-expiration cancellation checkpoints.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
