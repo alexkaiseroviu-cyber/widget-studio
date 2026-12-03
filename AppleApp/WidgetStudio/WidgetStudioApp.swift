@@ -668,7 +668,15 @@ struct CloudAccountSheet: View {
                 }
                 if busy { ProgressView() }
                 if let message { Section { Text(message).font(.footnote).textSelection(.enabled) } }
-                Section { Text("Cloud storage uses the Widget Syntax Supabase Free project. Your designs remain available locally; cloud sync requires an account and network access.").font(.footnote).foregroundStyle(.secondary) }
+                Section {
+                    (
+                        Text("Cloud storage uses the ") +
+                        Text("Widget Syntax").font(.custom("Oxanium", size: 13, relativeTo: .footnote)).fontWeight(.semibold) +
+                        Text(" Supabase Free project. Your designs remain available locally; cloud sync requires an account and network access.")
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
             }
             .navigationTitle("Account")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
