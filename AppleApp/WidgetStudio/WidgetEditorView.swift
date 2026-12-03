@@ -212,6 +212,27 @@ struct WidgetEditorView: View {
                 Slider(value: binding(for: index, keyPath: \.style.opacity), in: 0...1, step: 0.05)
                 Text("\(Int(element.style.opacity * 100))%").font(.caption.monospacedDigit()).frame(width: 38)
             }
+            HStack {
+                Text("Shadow").font(.caption)
+                ColorPicker("Shadow color", selection: elementShadowColorBinding(for: index)).labelsHidden()
+                Spacer()
+                Text(element.style.shadowHex == nil ? "Off" : "On").font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack {
+                Text("Blur").font(.caption)
+                Slider(value: binding(for: index, keyPath: \.style.shadowRadius), in: 0...24, step: 1)
+                Text("\(Int(element.style.shadowRadius))").font(.caption.monospacedDigit()).frame(width: 24)
+            }
+            HStack {
+                Text("Shadow X").font(.caption)
+                Slider(value: binding(for: index, keyPath: \.style.shadowX), in: -20...20, step: 1)
+                Text("\(Int(element.style.shadowX))").font(.caption.monospacedDigit()).frame(width: 24)
+            }
+            HStack {
+                Text("Shadow Y").font(.caption)
+                Slider(value: binding(for: index, keyPath: \.style.shadowY), in: -20...20, step: 1)
+                Text("\(Int(element.style.shadowY))").font(.caption.monospacedDigit()).frame(width: 24)
+            }
             HStack(spacing: 10) {
                 frameField("X", value: binding(for: index, keyPath: \.frame.x))
                 frameField("Y", value: binding(for: index, keyPath: \.frame.y))
@@ -409,6 +430,20 @@ struct WidgetEditorView: View {
             set: { value in
                 checkpoint()
                 document.elements[index].textAlignment = value
+                commitAndSave()
+            }
+        )
+    }
+
+    private func elementShadowColorBinding(for index: Int) -> Binding<Color> {
+        Binding(
+            get: { Color(hex: document.elements[index].style.shadowHex ?? "#000000") },
+            set: { color in
+                checkpoint()
+                document.elements[index].style.shadowHex = Self.hexString(from: color)
+                if document.elements[index].style.shadowRadius == 0 {
+                    document.elements[index].style.shadowRadius = 6
+                }
                 commitAndSave()
             }
         )
@@ -683,6 +718,7 @@ private struct WidgetCanvas: View {
     private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
         let isSelected = selectedID == element.id
         return elementView(element)
+            .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
             .frame(width: canvasSize.width * element.frame.width, height: canvasSize.height * element.frame.height)
             .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2), y: canvasSize.height * (element.frame.y + element.frame.height / 2))
             .overlay {
