@@ -221,24 +221,30 @@ final class DesignStore {
             }
         }
         do {
+            try Task.checkCancellation()
             // Merge deletion markers first. A tombstone wins over any stale copy
             // of the same design so another device cannot silently restore it.
             let remoteDeletions = try await cloud.fetchDeletions()
+            try Task.checkCancellation()
             for tombstone in remoteDeletions {
+                try Task.checkCancellation()
                 let key = tombstone.designID.uuidString
                 deletedDesigns[key] = max(deletedDesigns[key] ?? .distantPast, tombstone.deletedAt)
             }
             for (idString, deletedAt) in deletedDesigns {
+                try Task.checkCancellation()
                 guard let id = UUID(uuidString: idString) else { continue }
                 try await cloud.saveDeletion(designID: id, deletedAt: deletedAt)
             }
             saveDeletions()
 
             let remoteBeforeSync = try await cloud.fetchAll()
+            try Task.checkCancellation()
             let remoteByID = Dictionary(uniqueKeysWithValues: remoteBeforeSync.map { ($0.id, $0) })
             var conflictedIDs = Set(syncConflicts.map(\.designID))
 
             for local in designs where deletedDesigns[local.id.uuidString] == nil {
+                try Task.checkCancellation()
                 let idKey = local.id.uuidString
                 guard !conflictedIDs.contains(local.id) else { continue }
                 if let remote = remoteByID[local.id] {
@@ -270,12 +276,15 @@ final class DesignStore {
             saveSyncState()
 
             let remoteAfterSync = try await cloud.fetchAll()
+            try Task.checkCancellation()
             var merged = Dictionary(uniqueKeysWithValues: designs
                 .filter { deletedDesigns[$0.id.uuidString] == nil }
                 .map { ($0.id, $0) })
             if let assetStore {
                 for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil && !conflictedIDs.contains(remote.id) {
+                    try Task.checkCancellation()
                     for asset in remote.assets {
+                        try Task.checkCancellation()
                         if (try? assetStore.data(for: asset)) == nil {
                             let bytes = try await cloud.downloadAsset(asset)
                             _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
@@ -284,6 +293,7 @@ final class DesignStore {
                 }
             }
             for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil {
+                try Task.checkCancellation()
                 if conflictedIDs.contains(remote.id) { continue }
                 if let local = merged[remote.id] {
                     if let baseline = syncedBaselines[remote.id.uuidString] {
@@ -318,6 +328,8 @@ final class DesignStore {
                 WidgetCenter.shared.reloadAllTimelines()
             }
             cloudMessage = "Synced \(designs.count) designs."
+        } catch is CancellationError {
+            cloudMessage = "Background sync was paused by iOS."
         } catch {
             cloudMessage = "Sync failed: \(error.localizedDescription)"
         }
