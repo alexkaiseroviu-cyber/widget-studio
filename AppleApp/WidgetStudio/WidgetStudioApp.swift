@@ -250,7 +250,7 @@ struct CloudAccountSheet: View {
 struct NewDesignSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = "My Widget"
-    @State private var family: WidgetFamily = .systemSmall
+    @State private var family: WidgetCore.WidgetFamily = .systemSmall
     let onCreate: (WidgetDesignDocument) -> Void
 
     var body: some View {
@@ -309,7 +309,7 @@ struct TemplatePickerSheet: View {
         }
     }
 
-    private func icon(for family: WidgetFamily) -> String {
+    private func icon(for family: WidgetCore.WidgetFamily) -> String {
         switch family {
         case .systemSmall: "square"
         case .systemMedium: "rectangle"
