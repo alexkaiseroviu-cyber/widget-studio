@@ -86,6 +86,7 @@ struct CloudDesignRepository {
         for record in records where record.createdAt < cutoff
             && record.storagePath.hasPrefix(ownerPrefix)
             && !referencedPaths.contains(record.storagePath) {
+            try Task.checkCancellation()
             let fileName = String(record.storagePath.dropFirst(ownerPrefix.count))
             guard AssetFileStore.isSafeFileName(fileName) else { continue }
             try await client.storage.from("widget-assets").remove(paths: [record.storagePath])
