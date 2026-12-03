@@ -32,6 +32,8 @@ struct WidgetStudioApp: App {
 final class DesignStore {
     var designs: [WidgetDesignDocument] = []
     private let key = "widgetstudio.designs.v1"
+    private let deletionKey = "widgetstudio.deleted-designs.v1"
+    private var deletedDesigns: [String: Date] = [:]
     private let sharedDefaults = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier)
     private let cloud = CloudDesignRepository()
     private var assetStore: AssetFileStore? {
@@ -64,6 +66,15 @@ final class DesignStore {
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return }
         designs = decoded
+        if let deletionData = UserDefaults.standard.data(forKey: deletionKey),
+           let decodedDeletions = try? JSONDecoder().decode([String: Date].self, from: deletionData) {
+            deletedDesigns = decodedDeletions
+        }
+    }
+
+    private func saveDeletions() {
+        guard let data = try? JSONEncoder().encode(deletedDesigns) else { return }
+        UserDefaults.standard.set(data, forKey: deletionKey)
     }
 
     func save() {
@@ -92,6 +103,12 @@ final class DesignStore {
     }
 
     func delete(_ offsets: IndexSet) {
+        let deleted = offsets.compactMap { designs.indices.contains($0) ? designs[$0] : nil }
+        let deletionTime = Date()
+        for document in deleted {
+            deletedDesigns[document.id.uuidString] = deletionTime
+        }
+        saveDeletions()
         designs.remove(atOffsets: offsets)
         save()
         if let latest = designs.first {
@@ -107,9 +124,22 @@ final class DesignStore {
         isCloudSyncing = true
         defer { isCloudSyncing = false }
         do {
+            // Merge deletion markers first. A tombstone wins over any stale copy
+            // of the same design so another device cannot silently restore it.
+            let remoteDeletions = try await cloud.fetchDeletions()
+            for tombstone in remoteDeletions {
+                let key = tombstone.designID.uuidString
+                deletedDesigns[key] = max(deletedDesigns[key] ?? .distantPast, tombstone.deletedAt)
+            }
+            for (idString, deletedAt) in deletedDesigns {
+                guard let id = UUID(uuidString: idString) else { continue }
+                try await cloud.saveDeletion(designID: id, deletedAt: deletedAt)
+            }
+            saveDeletions()
+
             let remoteBeforeSync = try await cloud.fetchAll()
             let remoteByID = Dictionary(uniqueKeysWithValues: remoteBeforeSync.map { ($0.id, $0) })
-            for local in designs {
+            for local in designs where deletedDesigns[local.id.uuidString] == nil {
                 if let remote = remoteByID[local.id], remote.updatedAt >= local.updatedAt { continue }
                 if let assetStore {
                     for asset in local.assets {
@@ -118,10 +148,13 @@ final class DesignStore {
                 }
                 try await cloud.save(local)
             }
+
             let remoteAfterSync = try await cloud.fetchAll()
-            var merged = Dictionary(uniqueKeysWithValues: designs.map { ($0.id, $0) })
+            var merged = Dictionary(uniqueKeysWithValues: designs
+                .filter { deletedDesigns[$0.id.uuidString] == nil }
+                .map { ($0.id, $0) })
             if let assetStore {
-                for remote in remoteAfterSync {
+                for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil {
                     for asset in remote.assets {
                         if (try? assetStore.data(for: asset)) == nil {
                             let bytes = try await cloud.downloadAsset(asset)
@@ -130,13 +163,18 @@ final class DesignStore {
                     }
                 }
             }
-            for remote in remoteAfterSync {
+            for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil {
                 if let local = merged[remote.id], local.updatedAt > remote.updatedAt { continue }
                 merged[remote.id] = remote
             }
             designs = merged.values.sorted { $0.updatedAt > $1.updatedAt }
             save()
-            if let latest = designs.first { publish(latest) }
+            if let latest = designs.first {
+                publish(latest)
+            } else {
+                sharedDefaults?.removeObject(forKey: WidgetPublication.defaultsKey)
+                WidgetCenter.shared.reloadAllTimelines()
+            }
             cloudMessage = "Synced \(designs.count) designs."
         } catch {
             cloudMessage = error.localizedDescription
