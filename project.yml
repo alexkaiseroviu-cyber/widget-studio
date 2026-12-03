@@ -44,3 +44,24 @@ targets:
         SWIFT_VERSION: 6.0
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: AppleApp/WidgetExtension/Resources/WidgetStudioWidget.entitlements
+  WidgetStudioUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: WidgetStudio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.widgetstudio.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 6.0
+        TEST_TARGET_NAME: WidgetStudio
+schemes:
+  WidgetStudio:
+    build:
+      targets:
+        WidgetStudio: all
+    test:
+      targets:
+        - WidgetStudioUITests
