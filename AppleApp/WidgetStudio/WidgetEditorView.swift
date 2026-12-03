@@ -31,7 +31,7 @@ struct WidgetEditorView: View {
                     editorToolbar
                     // Keep global canvas styling above the large preview so it is
                     // immediately discoverable and does not require scrolling past it.
-                    backgroundInspector(availableWidth: max(0, min(viewport.size.width, UIScreen.main.bounds.width) - 32))
+                    backgroundInspector(availableWidth: max(0, viewport.size.width - 32))
                     WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                         .aspectRatio(canvasAspect, contentMode: .fit)
                         .frame(maxWidth: 520)
