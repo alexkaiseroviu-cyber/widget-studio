@@ -8,6 +8,8 @@ Last updated: 2026-12-03
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
 - Latest fully verified build: GitHub Actions run #71, commit `01868da72a8cd99461a43a34f46c54dead77b3d0`; Swift tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator artifact upload succeeded.
+- CI blocker observed on 2026-12-03: runs #72–#78 failed before the first workflow step. The affected macOS jobs report `runner_id: 0`, an empty `steps` array, and no downloadable logs; the Linux retry jobs show the same pre-runner failure. This is not evidence of a Swift compile/test failure. The exact account-side reason is not exposed by the available job-log response; verify Actions usage/billing and repository runner restrictions before attributing it to hosted-runner infrastructure.
+- Added `.github/workflows/retry-unstarted-macos.yml`: on a failed iOS build, it retries only when GitHub reports a failed/cancelled job with zero steps and no assigned runner. The retry workflow itself also failed before acquiring an Ubuntu runner during the current blocker, so automatic retry has not yet been validated end-to-end.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
@@ -47,9 +49,9 @@ Last updated: 2026-12-03
 - Only direct-child regular files with UUID-based names and supported image extensions (`jpg`, `png`, `heic`, `webp`) are eligible. Hidden files, directories, symlinks, unsafe names, and unrelated files are ignored.
 - Referenced files are always retained. Unreferenced files must be older than seven days before selection.
 - Cleanup is suspended while the editor is active, protecting in-memory undo/redo snapshots and image imports. It runs after a successful library load/save and when the editor closes.
-- The selection policy has unit coverage for referenced files, recent orphans, old orphans, unsafe/unmanaged filenames, and fail-closed reference handling.
+- The selection policy has unit tests authored for referenced files, recent orphans, old orphans, unsafe/unmanaged filenames, and fail-closed reference handling; those tests have not yet been executed against the latest local-cleanup commits because CI could not acquire a runner.
 - File deletion is constrained to the resolved asset directory; enumeration or deletion errors stop the cleanup pass. This is a best-effort local storage optimization, not a required part of saving or cloud sync.
-- Simulator CI validates compilation and policy tests. Shared App Group behavior and real device file cleanup remain untested because signing/device setup is deferred.
+- Cleanup now also protects all three persisted documents in unresolved sync conflicts (baseline, local, and remote), as well as saved designs and the currently published WidgetKit document. Shared App Group behavior and real device file cleanup remain untested because signing/device setup is deferred.
 
 ### WidgetKit extension
 - Document-driven rendering from the App Group shared container.
