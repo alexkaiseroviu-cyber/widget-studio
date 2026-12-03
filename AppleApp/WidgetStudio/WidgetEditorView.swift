@@ -159,7 +159,7 @@ struct WidgetEditorView: View {
             if element.kind == .text {
                 HStack {
                     Text("Font size").font(.caption)
-                    Slider(value: binding(for: index, keyPath: \.style.fontSize), in: 8...64, step: 1)
+                    Slider(value: binding(for: index, keyPath: \.style.fontSize), in: 8...48, step: 1)
                     Text("\(Int(element.style.fontSize))").font(.caption.monospacedDigit()).frame(width: 28)
                 }
                 Picker("Weight", selection: binding(for: index, keyPath: \.style.fontWeight)) {
@@ -602,30 +602,31 @@ private struct WidgetCanvas: View {
     }
 
     @ViewBuilder private func elementView(_ element: DesignElement) -> some View {
+        let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
         switch element.kind {
         case .text:
-            Text(element.content).font(.system(size: element.style.fontSize, weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF")).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.5).lineLimit(3)
+            Text(element.content).font(.system(size: min(max(element.style.fontSize, 8), 48), weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.5).lineLimit(3)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(shapeFill(element.style))
-                .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderHex == nil ? 0 : 1), lineWidth: element.style.borderWidth))
+                .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))
         case .symbol:
-            Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+            Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(foreground)
         case .progress:
             ProgressView(value: WidgetElementValue.progress(element.content))
-                .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF")).progressViewStyle(.linear)
+                .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF").opacity(element.style.opacity)).progressViewStyle(.linear)
         case .gauge:
             ProgressView(value: WidgetElementValue.progress(element.content))
                 .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF")).progressViewStyle(.circular)
         case .battery: Label("72%", systemImage: "battery.75percent").foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
         case .countdown:
             if let target = WidgetElementValue.countdownDate(element.content) {
-                Text(target, style: .timer).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+                Text(target, style: .timer).foregroundStyle(foreground)
             } else {
-                Text("Set countdown date").foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+                Text("Set countdown date").foregroundStyle(foreground)
             }
-        case .clock: Text(Date.now, style: .time).font(.title.bold()).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
-        case .date: Text(Date.now, style: .date).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
-        case .divider: Rectangle().fill(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .clock: Text(Date.now, style: .time).font(.title.bold()).foregroundStyle(foreground)
+        case .date: Text(Date.now, style: .date).foregroundStyle(foreground)
+        case .divider: Rectangle().fill(foreground)
         case .image:
             if let asset = document.assets.first(where: { $0.id == element.assetID }),
                let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier),
@@ -638,7 +639,7 @@ private struct WidgetCanvas: View {
             } else {
                 Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(.white.opacity(0.7)).padding(8)
             }
-        case .chart: Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(.white.opacity(0.7)).padding(8)
+        case .chart: Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(foreground).padding(8)
         }
     }
 
