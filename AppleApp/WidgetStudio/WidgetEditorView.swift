@@ -29,6 +29,7 @@ struct WidgetEditorView: View {
                 .aspectRatio(canvasAspect, contentMode: .fit)
                 .frame(maxWidth: 520)
                 .padding(.horizontal)
+            backgroundInspector
             if showingLayers { layerPanel }
             if showingInspector, let index = selectedIndex { inspector(for: index) }
             Spacer(minLength: 0)
@@ -125,6 +126,8 @@ struct WidgetEditorView: View {
             if element.kind == .text {
                 TextField("Content", text: binding(for: index, keyPath: \.content)).textFieldStyle(.roundedBorder)
             }
+            ColorPicker(element.kind == .shape ? "Shape fill" : "Foreground",
+                        selection: elementColorBinding(for: index))
             if element.kind == .progress || element.kind == .gauge {
                 TextField("Value (0–100)", text: binding(for: index, keyPath: \.content))
                     .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
@@ -173,6 +176,71 @@ struct WidgetEditorView: View {
             }.font(.caption)
         }
         .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
+    }
+
+    private var backgroundInspector: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Text("Choose a solid background color").font(.caption2).foregroundStyle(.tertiary)
+            }
+            Spacer()
+            ColorPicker("Background", selection: backgroundColorBinding)
+                .labelsHidden()
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private var backgroundColorBinding: Binding<Color> {
+        Binding(
+            get: {
+                switch document.background {
+                case .solid(let hex): Color(hex: hex)
+                case .linearGradient(let stops, _): Color(hex: stops.first?.hex ?? "#111318")
+                }
+            },
+            set: { color in
+                checkpoint()
+                document.background = .solid(hex: Self.hexString(from: color))
+                commitAndSave()
+            }
+        )
+    }
+
+    private func elementColorBinding(for index: Int) -> Binding<Color> {
+        Binding(
+            get: {
+                let element = document.elements[index]
+                if element.kind == .shape {
+                    switch element.style.fill {
+                    case .solid(let hex): return Color(hex: hex)
+                    case .linearGradient(let stops, _): return Color(hex: stops.first?.hex ?? "#4C6FFF")
+                    case nil: return Color(hex: element.style.foregroundHex ?? "#4C6FFF")
+                    }
+                }
+                return Color(hex: element.style.foregroundHex ?? "#FFFFFF")
+            },
+            set: { color in
+                checkpoint()
+                let hex = Self.hexString(from: color)
+                if document.elements[index].kind == .shape {
+                    document.elements[index].style.fill = .solid(hex: hex)
+                } else {
+                    document.elements[index].style.foregroundHex = hex
+                }
+                commitAndSave()
+            }
+        )
+    }
+
+    private static func hexString(from color: Color) -> String {
+        let uiColor = UIColor(color)
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 1
+        guard uiColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return "#FFFFFF" }
+        return String(format: "#%02X%02X%02X",
+                      Int((red * 255).rounded()),
+                      Int((green * 255).rounded()),
+                      Int((blue * 255).rounded()))
     }
 
     private func imageModeBinding(for index: Int) -> Binding<ImageContentMode> {
