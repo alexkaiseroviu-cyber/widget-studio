@@ -51,6 +51,7 @@ final class DesignStore {
     var cloudMessage: String?
     var isCloudSyncing = false
     private var automaticSyncTask: Task<Void, Never>?
+    private var pendingAutomaticSync = false
 
     init() {
         load()
@@ -160,9 +161,19 @@ final class DesignStore {
     }
 
     func syncCloud() async {
-        guard !isCloudSyncing else { return }
+        guard !isCloudSyncing else {
+            // Do not lose an edit-triggered sync if a previous network sync is still running.
+            pendingAutomaticSync = true
+            return
+        }
         isCloudSyncing = true
-        defer { isCloudSyncing = false }
+        defer {
+            isCloudSyncing = false
+            if pendingAutomaticSync {
+                pendingAutomaticSync = false
+                scheduleAutomaticSync()
+            }
+        }
         do {
             // Merge deletion markers first. A tombstone wins over any stale copy
             // of the same design so another device cannot silently restore it.
