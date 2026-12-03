@@ -149,6 +149,31 @@ final class WidgetCoreTests: XCTestCase {
         let element = DesignElement(kind: .shape, frame: .init(x: 0, y: 0, width: 1, height: 1), style: style)
         XCTAssertTrue(DesignValidator.validate(.init(name: "Bad", elements: [element])).contains(.invalidOpacity(element.id)))
     }
+
+    func testRejectsInvalidStyleDimensionsAndColors() {
+        var style = ElementStyle(foregroundHex: "#12GG00", fontSize: 0)
+        style.shadowRadius = -.infinity
+        let element = DesignElement(kind: .text, frame: .init(x: 0, y: 0, width: 1, height: 1), style: style)
+        XCTAssertTrue(DesignValidator.validate(.init(name: "Bad style", elements: [element])).contains(.invalidStyle(element.id)))
+    }
+
+    func testRejectsMalformedGradientStops() {
+        let fill = FillStyle.linearGradient(stops: [
+            GradientStop(location: 0.8, hex: "#FFFFFF"),
+            GradientStop(location: 0.2, hex: "#000000")
+        ], angleDegrees: 45)
+        let element = DesignElement(kind: .shape, frame: .init(x: 0, y: 0, width: 1, height: 1),
+                                    style: ElementStyle(fill: fill))
+        XCTAssertTrue(DesignValidator.validate(.init(name: "Bad gradient", elements: [element])).contains(.invalidStyle(element.id)))
+    }
+
+    func testRejectsDuplicateAssetIdentifiers() {
+        let assetID = UUID()
+        let first = AssetReference(id: assetID, fileName: "first.jpg", mimeType: "image/jpeg", byteCount: 10)
+        let second = AssetReference(id: assetID, fileName: "second.jpg", mimeType: "image/jpeg", byteCount: 10)
+        let issues = DesignValidator.validate(.init(name: "Duplicate assets", assets: [first, second]))
+        XCTAssertTrue(issues.contains(.duplicateAssetID(assetID)))
+    }
     func testTemplateCatalogCoversEveryWidgetFamily() {
         XCTAssertEqual(Set(TemplateCatalog.all.map(\.family)), Set(WidgetFamily.allCases))
         XCTAssertEqual(TemplateCatalog.all.count, WidgetFamily.allCases.count)
