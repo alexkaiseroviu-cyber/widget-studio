@@ -119,6 +119,10 @@ final class WidgetCoreTests: XCTestCase {
 
         try store.remove(asset)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(asset.fileName).path))
+
+        let jpegAlias = try store.importData(source, mimeType: "image/jpg")
+        XCTAssertEqual(jpegAlias.mimeType, "image/jpeg")
+        XCTAssertTrue(AssetFileStore.isValidAssetReference(jpegAlias))
     }
 
     func testImageCropSettingsRoundTrip() throws {
