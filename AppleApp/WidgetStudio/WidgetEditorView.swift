@@ -28,11 +28,13 @@ struct WidgetEditorView: View {
         ScrollView(.vertical) {
             VStack(spacing: 12) {
                 editorToolbar
+                // Keep global canvas styling above the large preview so it is
+                // immediately discoverable and does not require scrolling past it.
+                backgroundInspector
                 WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                     .aspectRatio(canvasAspect, contentMode: .fit)
                     .frame(maxWidth: 520)
                     .padding(.horizontal)
-                backgroundInspector
                 if showingLayers { layerPanel }
                 if showingInspector, let index = selectedIndex { inspector(for: index) }
             }
