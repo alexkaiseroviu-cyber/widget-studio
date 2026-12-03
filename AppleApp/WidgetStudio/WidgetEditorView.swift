@@ -185,6 +185,18 @@ struct WidgetEditorView: View {
         .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { selectedID = element.id }
+        .accessibilityAction(named: Text("Move layer forward")) {
+            moveLayer(element.id, direction: 1)
+        }
+        .accessibilityAction(named: Text("Move layer backward")) {
+            moveLayer(element.id, direction: -1)
+        }
+        .accessibilityAction(named: Text("Duplicate layer")) {
+            duplicate(element.id)
+        }
+        .accessibilityAction(named: Text("Delete layer")) {
+            delete(element.id)
+        }
         .contextMenu {
             Button("Move Forward", systemImage: "square.stack.3d.up") {
                 moveLayer(element.id, direction: 1)
