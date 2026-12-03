@@ -562,4 +562,25 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertThrowsError(try WidgetPublication.decodeValidated(data))
     }
 
+    func testEveryWidgetFamilyHasStablePreviewMetricsAndLabel() {
+        let expected: [(WidgetFamily, Double, Double, String)] = [
+            (.systemSmall, 1, 20, "Small"),
+            (.systemMedium, 1.9, 20, "Medium"),
+            (.systemLarge, 0.95, 20, "Large"),
+            (.systemExtraLarge, 0.95, 12, "Extra Large"),
+            (.accessoryInline, 3.2, 12, "Lock Screen Inline"),
+            (.accessoryCircular, 1, 12, "Lock Screen Circular"),
+            (.accessoryRectangular, 1.9, 12, "Lock Screen Rectangular")
+        ]
+
+        XCTAssertEqual(Set(expected.map(\\.0)), Set(WidgetFamily.allCases))
+        for (family, aspectRatio, cornerRadius, displayName) in expected {
+            XCTAssertEqual(family.previewAspectRatio, aspectRatio, family.rawValue)
+            XCTAssertEqual(family.previewCornerRadius, cornerRadius, family.rawValue)
+            XCTAssertEqual(family.displayName, displayName, family.rawValue)
+            XCTAssertGreaterThan(family.previewAspectRatio, 0, family.rawValue)
+            XCTAssertGreaterThanOrEqual(family.previewCornerRadius, 0, family.rawValue)
+        }
+    }
+
 }
