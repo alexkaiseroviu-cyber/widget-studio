@@ -142,7 +142,7 @@ struct WidgetEditorView: View {
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.secondary)
             Spacer()
-            Text("\\(document.elements.count) items")
+            Text("\(document.elements.count) items")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -167,7 +167,7 @@ struct WidgetEditorView: View {
     ) -> some View {
         content
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Layer: \\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
+            .accessibilityLabel("Layer: \(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
             .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { selectedID = element.id }
