@@ -67,6 +67,25 @@ struct CloudDesignRepository {
             .value
         return records.map(\.document)
     }
+
+    func saveDeletion(designID: UUID, deletedAt: Date) async throws {
+        let userID = try await currentUserID()
+        let tombstone = CloudDesignDeletionRecord(
+            designID: designID,
+            userID: userID,
+            deletedAt: deletedAt
+        )
+        try await client.from("design_deletions")
+            .upsert(tombstone, onConflict: "user_id,design_id")
+            .execute()
+    }
+
+    func fetchDeletions() async throws -> [CloudDesignDeletionRecord] {
+        try await client.from("design_deletions")
+            .select()
+            .execute()
+            .value
+    }
 }
 
 private struct CloudDesignRecord: Codable, Sendable {
@@ -85,5 +104,17 @@ private struct CloudDesignRecord: Codable, Sendable {
         case schemaVersion = "schema_version"
         case isPublic = "is_public"
         case updatedAt = "updated_at"
+    }
+}
+
+private struct CloudDesignDeletionRecord: Codable, Sendable {
+    let designID: UUID
+    let userID: UUID
+    let deletedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case designID = "design_id"
+        case userID = "user_id"
+        case deletedAt = "deleted_at"
     }
 }
