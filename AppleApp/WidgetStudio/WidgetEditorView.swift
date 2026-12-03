@@ -323,7 +323,7 @@ struct WidgetEditorView: View {
         )
     }
 
-    private func backgroundGradientStopHex(_ fill: FillStyle, stop: Int, fallback: String) -> String {
+    private func backgroundGradientStopHex(_ fill: WidgetCore.FillStyle, stop: Int, fallback: String) -> String {
         if case .linearGradient(let stops, _) = fill, stops.indices.contains(stop) { return stops[stop].hex }
         if case .solid(let hex) = fill { return hex }
         return fallback
