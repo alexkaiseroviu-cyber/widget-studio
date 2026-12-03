@@ -708,8 +708,9 @@ final class WidgetCoreTests: XCTestCase {
                         style: ElementStyle(fontWeight: weight, fontDesign: design),
                         textAlignment: alignment)
                     let document = WidgetDesignDocument(name: "Supported typography", elements: [element])
-                    XCTAssertTrue(DesignValidator.validate(document).isEmpty,
-                                   "\(weight), \(design), \(alignment ?? "nil")")
+                    let alignmentName = alignment ?? "nil"
+                    let diagnostic = "\(weight), \(design), \(alignmentName)"
+                    XCTAssertTrue(DesignValidator.validate(document).isEmpty, diagnostic)
                 }
             }
         }
