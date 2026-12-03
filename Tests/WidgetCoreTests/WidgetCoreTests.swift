@@ -206,6 +206,26 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(WidgetChartData.values(from: limited).count, WidgetChartData.maximumPointCount)
     }
 
+    func testChartDataHandlesMalformedAndNonFiniteInputSafely() {
+        XCTAssertEqual(WidgetChartData.values(from: "line|1,nan,2,inf,3"), [1, 2, 3])
+        XCTAssertEqual(WidgetChartData.values(from: "line|"), [])
+        XCTAssertEqual(WidgetChartData.values(from: "malformed"), [])
+        XCTAssertEqual(WidgetChartData.type(from: "unknown|1,2"), .line)
+        XCTAssertEqual(WidgetChartData.values(from: "bar| 1.5 , 2 "), [1.5, 2])
+    }
+
+    func testChartElementPersistsAcrossDocumentRoundTrip() throws {
+        let chart = DesignElement(kind: .chart,
+            frame: .init(x: 0.1, y: 0.2, width: 0.8, height: 0.5),
+            content: WidgetChartData.encode(type: .bar, valuesText: "3, 6, 9"),
+            style: ElementStyle(foregroundHex: "#38D9FF"))
+        let restored = try DesignDocumentCodec.decode(
+            DesignDocumentCodec.encode(.init(name: "Chart", elements: [chart])))
+        XCTAssertEqual(restored.elements.first?.kind, .chart)
+        XCTAssertEqual(WidgetChartData.type(from: restored.elements[0].content), .bar)
+        XCTAssertEqual(WidgetChartData.values(from: restored.elements[0].content), [3, 6, 9])
+    }
+
     func testProgressValuesAcceptFractionsPercentagesAndClampBounds() {
         XCTAssertEqual(WidgetElementValue.progress("0.65"), 0.65, accuracy: 0.0001)
         XCTAssertEqual(WidgetElementValue.progress("65"), 0.65, accuracy: 0.0001)
