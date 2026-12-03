@@ -15,11 +15,7 @@ targets:
     sources:
       - path: AppleApp/WidgetStudio
     info:
-      properties:
-        BGTaskSchedulerPermittedIdentifiers:
-          - com.example.widgetstudio.refresh
-        UIBackgroundModes:
-          - fetch
+      path: AppleApp/WidgetStudio/Info.plist
     dependencies:
       - package: WidgetStudioCore
         product: WidgetCore
