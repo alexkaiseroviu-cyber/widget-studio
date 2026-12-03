@@ -652,10 +652,28 @@ struct WidgetEditorView: View {
                   let image = UIImage(data: source) else {
                 throw PhotoImportError.invalidImage
             }
+            // Normalize orientation and cap decoded dimensions before JPEG encoding.
+            // Quality-only compression can leave very large camera images oversized.
+            let sourcePixels = CGSize(width: image.size.width * image.scale,
+                                      height: image.size.height * image.scale)
+            guard sourcePixels.width.isFinite, sourcePixels.height.isFinite,
+                  sourcePixels.width > 0, sourcePixels.height > 0 else {
+                throw PhotoImportError.invalidImage
+            }
+            let maximumDimension: CGFloat = 2048
+            let resizeFactor = min(1, maximumDimension / max(sourcePixels.width, sourcePixels.height))
+            let outputSize = CGSize(width: max(1, (sourcePixels.width * resizeFactor).rounded()),
+                                    height: max(1, (sourcePixels.height * resizeFactor).rounded()))
+            let rendererFormat = UIGraphicsImageRendererFormat()
+            rendererFormat.scale = 1
+            rendererFormat.opaque = true
+            let normalizedImage = UIGraphicsImageRenderer(size: outputSize, format: rendererFormat).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: outputSize))
+            }
             let qualities: [CGFloat] = [0.88, 0.76, 0.62, 0.48, 0.32]
             var encoded: Data?
             for quality in qualities {
-                if let candidate = image.jpegData(compressionQuality: quality),
+                if let candidate = normalizedImage.jpegData(compressionQuality: quality),
                    candidate.count <= AssetFileStore.maximumAssetBytes {
                     encoded = candidate
                     break
@@ -953,7 +971,7 @@ private struct WidgetCanvas: View {
         case .image:
             if let asset = document.assets.first(where: { $0.id == element.assetID }),
                let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier),
-               AssetFileStore.isSafeFileName(asset.fileName),
+               AssetFileStore.isValidAssetReference(asset),
                let image = UIImage(contentsOfFile: container.appendingPathComponent("WidgetAssets", isDirectory: true).appendingPathComponent(asset.fileName).path) {
                 Image(uiImage: image).resizable()
                     .aspectRatio(contentMode: element.imageContentMode == .fit ? .fit : .fill)
