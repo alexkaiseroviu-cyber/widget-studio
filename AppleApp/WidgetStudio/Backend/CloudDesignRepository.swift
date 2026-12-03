@@ -92,7 +92,8 @@ struct CloudDesignRepository {
             .execute()
             .value
         var removedCount = 0
-        for record in records where record.createdAt < cutoff
+        for record in records where record.userID == userID
+            && record.createdAt < cutoff
             && record.storagePath.hasPrefix(ownerPrefix)
             && !referencedPaths.contains(record.storagePath) {
             try Task.checkCancellation()

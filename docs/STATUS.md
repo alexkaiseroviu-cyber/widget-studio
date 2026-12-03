@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (public; visibility verified on 2026-12-03).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #156, commit `388e0f0966763a7bf6c6ae6fe37ad3bda215782a`; all 53 Swift tests passed, Xcode project generation and package resolution succeeded, the iOS app and WidgetKit extension simulator build succeeded, and the simulator artifact uploaded successfully.
+- Latest fully verified build: GitHub Actions run #159, commit `8f4c17b73e9db296f9f71caa1dbff600a8cbae31`; all 54 Swift tests passed, Xcode project generation and package resolution succeeded, the iOS app and WidgetKit extension simulator build succeeded, and the simulator artifact uploaded successfully.
 - Earlier hosted-runner allocation failures (runs #72–#83) were resolved after repository visibility was changed to public. Runs #155 and #156 confirm that GitHub-hosted macOS runner allocation and the full simulator pipeline are working.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
@@ -277,7 +277,7 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 ## CI action runtime maintenance
 
 - Updated `actions/checkout` and `actions/upload-artifact` from major version 4 to major version 7. The v7 releases run on Node.js 24, removing the Node.js 20 deprecation warning observed in run #156.
-- The next workflow run will verify the upgraded actions end to end.
+- The upgrade was verified end to end in successful run #157.
 
 
 ## Background sync result and asset-reference safety
@@ -286,4 +286,4 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - Asset references must have a managed UUID filename whose UUID matches the reference ID, a supported extension/MIME-type pairing, and a valid declared byte count.
 - Local asset removal now applies the same strict validation as reads and URL resolution. Cloud upload/download validate metadata and payload sizes before constructing storage paths or accepting bytes. Cloud garbage collection only deletes owner-scoped records whose stored metadata matches a valid managed asset reference.
 - Added regression coverage ensuring malformed references cannot delete unrelated files or a valid asset through a mismatched ID or invalid byte-count metadata.
-- Simulator CI verification is pending; signed-in cloud behavior and iOS background scheduling still require device/runtime testing.
+- Simulator CI verification passed in successful run #159; signed-in cloud behavior and iOS background scheduling still require device/runtime testing.
