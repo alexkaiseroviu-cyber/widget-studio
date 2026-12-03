@@ -149,7 +149,10 @@ struct WidgetEditorView: View {
                 }
             }
             if element.kind == .text {
-                TextField("Content", text: binding(for: index, keyPath: \.content)).textFieldStyle(.roundedBorder)
+                TextField("Content", text: binding(for: index, keyPath: \.content), onEditingChanged: { editing in
+                    if editing { history.beginGrouping("element-content", current: document) }
+                    else { history.endGrouping("element-content") }
+                }).textFieldStyle(.roundedBorder)
                 Picker("Alignment", selection: textAlignmentBinding(for: index)) {
                     Text("Left").tag("leading")
                     Text("Center").tag("center")
@@ -181,7 +184,10 @@ struct WidgetEditorView: View {
                 ColorPicker("Foreground", selection: elementColorBinding(for: index))
             }
             if element.kind == .progress || element.kind == .gauge {
-                TextField("Value (0–100)", text: binding(for: index, keyPath: \.content))
+                TextField("Value (0–100)", text: binding(for: index, keyPath: \.content), onEditingChanged: { editing in
+                    if editing { history.beginGrouping("element-value", current: document) }
+                    else { history.endGrouping("element-value") }
+                })
                     .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
                 Text("Enter 0–1, 0–100, or a percentage.").font(.caption2).foregroundStyle(.secondary)
             }
@@ -191,7 +197,10 @@ struct WidgetEditorView: View {
                     Text("Bar").tag(WidgetChartType.bar)
                 }
                 .pickerStyle(.segmented)
-                TextField("Values (comma-separated)", text: chartValuesBinding(for: index))
+                TextField("Values (comma-separated)", text: chartValuesBinding(for: index), onEditingChanged: { editing in
+                    if editing { history.beginGrouping("chart-values", current: document) }
+                    else { history.endGrouping("chart-values") }
+                })
                     .keyboardType(.numbersAndPunctuation).textFieldStyle(.roundedBorder)
                 Text("Enter up to 24 non-negative values.").font(.caption2).foregroundStyle(.secondary)
             }
