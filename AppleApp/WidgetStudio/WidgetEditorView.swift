@@ -13,6 +13,8 @@ struct WidgetEditorView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var isImportingPhoto = false
     @State private var photoImportError: String?
+    @State private var showingSaveStylePrompt = false
+    @State private var newStyleName = "My Style"
     let onSave: (WidgetDesignDocument) -> Void
 
     init(initialDocument: WidgetDesignDocument, onSave: @escaping (WidgetDesignDocument) -> Void) {
@@ -51,6 +53,11 @@ struct WidgetEditorView: View {
         .alert("Image import failed", isPresented: Binding(get: { photoImportError != nil }, set: { if !$0 { photoImportError = nil } })) {
             Button("OK", role: .cancel) { photoImportError = nil }
         } message: { Text(photoImportError ?? "Unknown error") }
+        .alert("Save style preset", isPresented: $showingSaveStylePrompt) {
+            TextField("Style name", text: $newStyleName)
+            Button("Cancel", role: .cancel) { }
+            Button("Save") { saveSelectedStyle() }
+        } message: { Text("Save the selected layer's appearance for reuse in this design.") }
         .onChange(of: document) { _, changed in
             var snapshot = changed
             snapshot.updatedAt = .now
@@ -122,6 +129,23 @@ struct WidgetEditorView: View {
                 Text("INSPECTOR").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 Spacer()
                 Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(.cyan)
+            }
+            HStack(spacing: 8) {
+                Button("Save Style", systemImage: "plus") {
+                    newStyleName = "My Style"
+                    showingSaveStylePrompt = true
+                }
+                .buttonStyle(.bordered)
+                if !document.savedStyles.isEmpty {
+                    Menu {
+                        ForEach(document.savedStyles) { preset in
+                            Button(preset.name) { applySavedStyle(preset, to: index) }
+                        }
+                    } label: {
+                        Label("Apply Style", systemImage: "paintpalette")
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
             if element.kind == .text {
                 TextField("Content", text: binding(for: index, keyPath: \.content)).textFieldStyle(.roundedBorder)
@@ -525,6 +549,24 @@ struct WidgetEditorView: View {
     private func redo() {
         guard let next = redoStack.popLast() else { return }
         undoStack.append(document); document = next
+    }
+
+    private func saveSelectedStyle() {
+        guard let index = selectedIndex else { return }
+        let name = newStyleName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        checkpoint()
+        let preset = SavedStyle(name: name, style: document.elements[index].style)
+        document.savedStyles.removeAll { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        document.savedStyles.append(preset)
+        commitAndSave()
+    }
+
+    private func applySavedStyle(_ preset: SavedStyle, to index: Int) {
+        guard document.elements.indices.contains(index) else { return }
+        checkpoint()
+        document.elements[index].style = preset.style
+        commitAndSave()
     }
 
     private func commitAndSave() { document.updatedAt = .now; onSave(document) }
