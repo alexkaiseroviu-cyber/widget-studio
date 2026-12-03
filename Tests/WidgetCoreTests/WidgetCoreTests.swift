@@ -32,6 +32,25 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(restored.elements.first?.imageAlignment, .bottomTrailing)
     }
 
+    func testTextAlignmentPersistsAndLegacyDocumentsDefaultToLeading() throws {
+        let aligned = DesignElement(kind: .text,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.3),
+            content: "Centered", textAlignment: "center")
+        let document = WidgetDesignDocument(name: "Text alignment", elements: [aligned])
+        let restored = try DesignDocumentCodec.decode(DesignDocumentCodec.encode(document))
+        XCTAssertEqual(restored.elements.first?.textAlignment, "center")
+
+        let legacy = DesignElement(kind: .text,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.3), content: "Legacy")
+        let legacyData = try DesignDocumentCodec.encode(.init(name: "Legacy", elements: [legacy]))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: legacyData) as? [String: Any])
+        var elements = try XCTUnwrap(object["elements"] as? [[String: Any]])
+        elements[0].removeValue(forKey: "textAlignment")
+        object["elements"] = elements
+        let decoded = try DesignDocumentCodec.decode(JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(decoded.elements.first?.textAlignment)
+    }
+
     func testLegacyImageElementWithoutCropSettingsStillDecodes() throws {
         let element = DesignElement(kind: .image,
             frame: .init(x: 0, y: 0, width: 1, height: 1), assetID: UUID())
