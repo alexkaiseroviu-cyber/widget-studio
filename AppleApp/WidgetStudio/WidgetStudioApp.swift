@@ -2,16 +2,27 @@ import SwiftUI
 import Observation
 import WidgetCore
 import WidgetKit
+import UIKit
 
 @main
 struct WidgetStudioApp: App {
     @State private var store = DesignStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             DesignLibraryView()
                 .environment(store)
                 .preferredColorScheme(.dark)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { store.refreshBatterySnapshot() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
+                    store.refreshBatterySnapshot()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in
+                    store.refreshBatterySnapshot()
+                }
         }
     }
 }
@@ -30,7 +41,24 @@ final class DesignStore {
     var cloudMessage: String?
     var isCloudSyncing = false
 
-    init() { load() }
+    init() {
+        load()
+        refreshBatterySnapshot()
+    }
+
+    /// Stores a last-known battery reading for WidgetKit. iOS does not permit continuous background polling.
+    func refreshBatterySnapshot() {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        let level = device.batteryLevel
+        guard level >= 0, let sharedDefaults else { return }
+        let normalized = Double(level)
+        let previous = sharedDefaults.object(forKey: WidgetPublication.batteryLevelKey) as? Double
+        guard previous == nil || abs((previous ?? 0) - normalized) >= 0.01 else { return }
+        sharedDefaults.set(normalized, forKey: WidgetPublication.batteryLevelKey)
+        sharedDefaults.set(Date().timeIntervalSince1970, forKey: WidgetPublication.batteryUpdatedAtKey)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
 
     func load() {
         guard let data = UserDefaults.standard.data(forKey: key),
