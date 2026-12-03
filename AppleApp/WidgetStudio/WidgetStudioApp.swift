@@ -338,7 +338,7 @@ final class DesignStore {
                 sharedDefaults?.removeObject(forKey: WidgetPublication.defaultsKey)
                 WidgetCenter.shared.reloadAllTimelines()
             }
-            cloudMessage = "Synced \(designs.count) designs."
+            cloudMessage = "Synced \(designs.count) designs. Removed \(removedAssets) unused cloud images."
         } catch is CancellationError {
             cloudMessage = "Background sync was paused by iOS."
         } catch {
