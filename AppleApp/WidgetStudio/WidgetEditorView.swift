@@ -96,7 +96,7 @@ struct WidgetEditorView: View {
                         }
                     }
                 } label: {
-                    Label("Preview: \\(document.family.displayName)", systemImage: "rectangle.on.rectangle")
+                    Label("Preview: \(document.family.displayName)", systemImage: "rectangle.on.rectangle")
                 }
                 .buttonStyle(.bordered)
                 Button { showingLayers.toggle() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
