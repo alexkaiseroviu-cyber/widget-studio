@@ -22,16 +22,18 @@ struct WidgetStudioApp: App {
                 task.setTaskCompleted(success: false)
                 return
             }
-            refreshTask.expirationHandler = {
-                refreshTask.setTaskCompleted(success: false)
-            }
-            Task { @MainActor in
+            let syncTask = Task { @MainActor in
                 if await store.cloudSessionAvailable() {
                     await store.syncCloud()
                 }
+                guard !Task.isCancelled else { return }
                 let succeeded = store.cloudMessage?.hasPrefix("Synced ") == true
                 refreshTask.setTaskCompleted(success: succeeded)
                 Self.scheduleBackgroundRefresh()
+            }
+            refreshTask.expirationHandler = {
+                syncTask.cancel()
+                refreshTask.setTaskCompleted(success: false)
             }
         }
         Self.scheduleBackgroundRefresh()
