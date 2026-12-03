@@ -94,16 +94,18 @@ public struct DesignElement: Codable, Identifiable, Hashable, Sendable {
     public var assetID: UUID?
     public var imageContentMode: ImageContentMode?
     public var imageAlignment: ImageAlignment?
+    public var textAlignment: String?
     public var isVisible: Bool
     public var groupID: UUID?
 
     public init(id: UUID = UUID(), kind: ElementKind, frame: NormalizedRect,
                 content: String = "", style: ElementStyle = .init(), assetID: UUID? = nil,
                 imageContentMode: ImageContentMode? = nil, imageAlignment: ImageAlignment? = nil,
-                isVisible: Bool = true, groupID: UUID? = nil) {
+                textAlignment: String? = nil, isVisible: Bool = true, groupID: UUID? = nil) {
         self.id = id; self.kind = kind; self.frame = frame; self.content = content
         self.style = style; self.assetID = assetID; self.imageContentMode = imageContentMode
-        self.imageAlignment = imageAlignment; self.isVisible = isVisible; self.groupID = groupID
+        self.imageAlignment = imageAlignment; self.textAlignment = textAlignment
+        self.isVisible = isVisible; self.groupID = groupID
     }
 }
 
