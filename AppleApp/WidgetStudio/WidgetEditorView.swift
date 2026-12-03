@@ -132,8 +132,26 @@ struct WidgetEditorView: View {
                 }
                 .pickerStyle(.segmented)
             }
-            ColorPicker(element.kind == .shape ? "Shape fill" : "Foreground",
-                        selection: elementColorBinding(for: index))
+            if element.kind == .shape {
+                Picker("Fill", selection: shapeGradientModeBinding(for: index)) {
+                    Text("Solid").tag(false)
+                    Text("Gradient").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if case .linearGradient = element.style.fill {
+                    ColorPicker("Start", selection: shapeGradientStopBinding(for: index, stop: 0))
+                    ColorPicker("End", selection: shapeGradientStopBinding(for: index, stop: 1))
+                    HStack {
+                        Text("Angle").font(.caption)
+                        Slider(value: shapeGradientAngleBinding(for: index), in: 0...360, step: 15)
+                        Text("\(Int(shapeGradientAngleBinding(for: index).wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
+                    }
+                } else {
+                    ColorPicker("Shape fill", selection: elementColorBinding(for: index))
+                }
+            } else {
+                ColorPicker("Foreground", selection: elementColorBinding(for: index))
+            }
             if element.kind == .progress || element.kind == .gauge {
                 TextField("Value (0–100)", text: binding(for: index, keyPath: \.content))
                     .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
@@ -211,16 +229,83 @@ struct WidgetEditorView: View {
     }
 
     private var backgroundInspector: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                Text("Choose a solid background color").font(.caption2).foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            Picker("Background fill", selection: backgroundGradientModeBinding) {
+                Text("Solid").tag(false)
+                Text("Gradient").tag(true)
             }
-            Spacer()
-            ColorPicker("Background", selection: backgroundColorBinding)
-                .labelsHidden()
+            .pickerStyle(.segmented)
+            if case .linearGradient = document.background {
+                HStack {
+                    ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
+                    Spacer()
+                    ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
+                }
+                HStack {
+                    Text("Angle").font(.caption)
+                    Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15)
+                    Text("\(Int(backgroundGradientAngleBinding.wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
+                }
+            } else {
+                ColorPicker("Background", selection: backgroundColorBinding)
+            }
         }
         .padding(.horizontal, 18)
+    }
+
+    private var backgroundGradientModeBinding: Binding<Bool> {
+        Binding(
+            get: { if case .linearGradient = document.background { return true }; return false },
+            set: { enabled in
+                checkpoint()
+                if enabled {
+                    let base = backgroundColorBinding.wrappedValue
+                    let hex = Self.hexString(from: base)
+                    document.background = .linearGradient(stops: [
+                        GradientStop(location: 0, hex: hex),
+                        GradientStop(location: 1, hex: "#4C6FFF")
+                    ], angleDegrees: 0)
+                } else {
+                    document.background = .solid(hex: backgroundGradientStopHex(document.background, stop: 0, fallback: "#111318"))
+                }
+                commitAndSave()
+            }
+        )
+    }
+
+    private var backgroundGradientAngleBinding: Binding<Double> {
+        Binding(
+            get: { if case .linearGradient(_, let angle) = document.background { return angle }; return 0 },
+            set: { value in
+                checkpoint()
+                if case .linearGradient(let stops, _) = document.background {
+                    document.background = .linearGradient(stops: stops, angleDegrees: value)
+                    commitAndSave()
+                }
+            }
+        )
+    }
+
+    private func backgroundGradientStopBinding(stop: Int) -> Binding<Color> {
+        Binding(
+            get: { Color(hex: backgroundGradientStopHex(document.background, stop: stop, fallback: stop == 0 ? "#111318" : "#4C6FFF")) },
+            set: { color in
+                checkpoint()
+                if case .linearGradient(var stops, let angle) = document.background {
+                    while stops.count <= stop { stops.append(GradientStop(location: Double(stops.count), hex: "#4C6FFF")) }
+                    stops[stop].hex = Self.hexString(from: color)
+                    document.background = .linearGradient(stops: stops, angleDegrees: angle)
+                    commitAndSave()
+                }
+            }
+        )
+    }
+
+    private func backgroundGradientStopHex(_ fill: FillStyle, stop: Int, fallback: String) -> String {
+        if case .linearGradient(let stops, _) = fill, stops.indices.contains(stop) { return stops[stop].hex }
+        if case .solid(let hex) = fill { return hex }
+        return fallback
     }
 
     private var backgroundColorBinding: Binding<Color> {
@@ -261,6 +346,59 @@ struct WidgetEditorView: View {
                     document.elements[index].style.foregroundHex = hex
                 }
                 commitAndSave()
+            }
+        )
+    }
+
+    private func shapeGradientModeBinding(for index: Int) -> Binding<Bool> {
+        Binding(
+            get: { if case .linearGradient = document.elements[index].style.fill { return true }; return false },
+            set: { enabled in
+                checkpoint()
+                if enabled {
+                    let base = elementColorBinding(for: index).wrappedValue
+                    document.elements[index].style.fill = .linearGradient(stops: [
+                        GradientStop(location: 0, hex: Self.hexString(from: base)),
+                        GradientStop(location: 1, hex: "#4C6FFF")
+                    ], angleDegrees: 0)
+                } else {
+                    document.elements[index].style.fill = .solid(hex: shapeGradientStopHex(for: index, stop: 0))
+                }
+                commitAndSave()
+            }
+        )
+    }
+
+    private func shapeGradientStopHex(for index: Int, stop: Int) -> String {
+        if case .linearGradient(let stops, _) = document.elements[index].style.fill,
+           stops.indices.contains(stop) { return stops[stop].hex }
+        return document.elements[index].style.foregroundHex ?? "#4C6FFF"
+    }
+
+    private func shapeGradientStopBinding(for index: Int, stop: Int) -> Binding<Color> {
+        Binding(
+            get: { Color(hex: shapeGradientStopHex(for: index, stop: stop)) },
+            set: { color in
+                checkpoint()
+                if case .linearGradient(var stops, let angle) = document.elements[index].style.fill {
+                    while stops.count <= stop { stops.append(GradientStop(location: Double(stops.count), hex: "#4C6FFF")) }
+                    stops[stop].hex = Self.hexString(from: color)
+                    document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: angle)
+                    commitAndSave()
+                }
+            }
+        )
+    }
+
+    private func shapeGradientAngleBinding(for index: Int) -> Binding<Double> {
+        Binding(
+            get: { if case .linearGradient(_, let angle) = document.elements[index].style.fill { return angle }; return 0 },
+            set: { value in
+                checkpoint()
+                if case .linearGradient(let stops, _) = document.elements[index].style.fill {
+                    document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: value)
+                    commitAndSave()
+                }
             }
         )
     }
