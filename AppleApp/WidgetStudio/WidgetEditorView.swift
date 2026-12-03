@@ -949,6 +949,31 @@ private struct WidgetCanvas: View {
             .contentShape(Rectangle())
             .onTapGesture { selectedID = element.id }
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
+            .accessibilityValue(isSelected ? "Selected" : "Not selected")
+            .accessibilityHint("Select this layer. Use custom actions to move or resize it without dragging.")
+            .accessibilityAction { selectedID = element.id }
+            .accessibilityAction(named: Text("Move left")) { adjustFrame(element.id, dx: -0.025) }
+            .accessibilityAction(named: Text("Move right")) { adjustFrame(element.id, dx: 0.025) }
+            .accessibilityAction(named: Text("Move up")) { adjustFrame(element.id, dy: -0.025) }
+            .accessibilityAction(named: Text("Move down")) { adjustFrame(element.id, dy: 0.025) }
+            .accessibilityAction(named: Text("Increase width")) { adjustFrame(element.id, dw: 0.025) }
+            .accessibilityAction(named: Text("Decrease width")) { adjustFrame(element.id, dw: -0.025) }
+            .accessibilityAction(named: Text("Increase height")) { adjustFrame(element.id, dh: 0.025) }
+            .accessibilityAction(named: Text("Decrease height")) { adjustFrame(element.id, dh: -0.025) }
+    }
+
+    private func adjustFrame(_ id: UUID, dx: Double = 0, dy: Double = 0, dw: Double = 0, dh: Double = 0) {
+        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
+        onGestureBegin()
+        selectedID = id
+        var frame = document.elements[index].frame
+        frame.width = min(max(snapped(frame.width + dw), 0.05), 1 - frame.x)
+        frame.height = min(max(snapped(frame.height + dh), 0.05), 1 - frame.y)
+        frame.x = min(max(snapped(frame.x + dx), 0), 1 - frame.width)
+        frame.y = min(max(snapped(frame.y + dy), 0), 1 - frame.height)
+        document.elements[index].frame = frame
     }
 
     private func moveGesture(for element: DesignElement, canvasSize: CGSize) -> some Gesture {
