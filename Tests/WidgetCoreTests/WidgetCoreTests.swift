@@ -507,4 +507,38 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(history.limit, 1)
     }
 
+    func testDesignHistoryGroupsContinuousSliderChangesIntoOneUndoStep() {
+        let original = WidgetDesignDocument(name: "Original")
+        var firstAdjustment = original
+        firstAdjustment.name = "Adjusted once"
+        var finalAdjustment = original
+        finalAdjustment.name = "Adjusted many times"
+        var history = DesignHistory()
+
+        history.beginGrouping("opacity", current: original)
+        history.checkpoint(firstAdjustment)
+        history.checkpoint(finalAdjustment)
+        history.beginGrouping("opacity", current: finalAdjustment)
+        XCTAssertEqual(history.undoStack.count, 1)
+        history.endGrouping("opacity")
+
+        var laterEdit = finalAdjustment
+        laterEdit.name = "Later edit"
+        history.checkpoint(finalAdjustment)
+        XCTAssertEqual(history.undoStack.count, 2)
+        XCTAssertEqual(history.undo(current: laterEdit), finalAdjustment)
+        XCTAssertEqual(history.undo(current: finalAdjustment), original)
+    }
+
+    func testDesignHistoryEndsOnlyMatchingGroup() {
+        let original = WidgetDesignDocument(name: "Original")
+        var history = DesignHistory()
+
+        history.beginGrouping("font-size", current: original)
+        history.endGrouping("opacity")
+        XCTAssertEqual(history.activeGroup, "font-size")
+        history.endGrouping("font-size")
+        XCTAssertNil(history.activeGroup)
+    }
+
 }
