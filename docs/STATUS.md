@@ -2,6 +2,35 @@
 
 Last updated: 2026-12-03
 
+## Current professional audit snapshot
+
+Product branding is **WIDGET SYNTAX**. The repository and target names remain WidgetStudio for compatibility.
+
+### Verified on main at 4462e9722120134a658a9b1dd9f4635e7ebb533d
+
+- Swift package suite: 58 tests passed with zero failures.
+- XcodeGen project generation, package resolution, generated WidgetKit metadata validation, iOS app build, WidgetKit extension build, and packaged extension metadata validation passed.
+- The iPhone simulator UI smoke test for run #226 is still in progress. No pass is recorded until the workflow completes and its screenshots are inspected.
+- PR #21 was merged by the repository owner before run #226 completed. The merge was not performed by the development assistant. The simulator result remains an independent validation gate.
+
+### Audit findings
+
+- **Cloud ownership:** the initial cloud SELECT RLS policy intentionally exposes public designs to authenticated users. The previous personal-sync query selected all rows visible through that policy. PR #22 adds an explicit current-user filter to prevent other users' public designs from being imported into a personal editable library.
+- **Cloud integrity:** PR #22 validates local documents before upload and checks remote record/document identity, name, schema, family, and DesignValidator results before sync accepts them.
+- **Responsive layout:** PR #22 removes global screen-bound geometry from the editor inspector and uses its enclosing viewport, supporting split view and multi-window sizing.
+- **UI coverage:** the repository currently has 58 WidgetCore unit tests and one iPhone UI smoke test. iPad layouts, Dynamic Type, image import, undo/redo interaction, widget rendering, and signed-in cloud flows do not yet have automated end-to-end coverage.
+- **Dependency reproducibility:** project.yml declares Supabase from version 2.51.0 without a committed Package.resolved; the current CI resolved 2.55.8. Dependency pinning/lockfile policy remains to be completed.
+- **Merge protection:** the repository rulesets endpoint returned an empty list. The GitHub integration was denied access to the branch-protection endpoint, so required-check enforcement could not be confirmed. Do not assume merges are blocked until CI succeeds.
+- **Security posture:** the app embeds a Supabase publishable key, not a service-role key. The inspected SQL migrations enable RLS for application tables and owner-scoped policies for private image storage. Live RLS and Storage behavior still requires signed-in integration testing.
+- **Device distribution:** bundle identifiers and App Group values remain placeholders by design. Physical-device signing, provisioning, TestFlight, and on-device WidgetKit validation remain deferred.
+
+### Active audit work
+
+- PR #22: cloud-sync ownership/integrity hardening and viewport-based inspector sizing. CI and simulator screenshot review are required before merge.
+- Do not weaken the existing screen-containment assertions to obtain a green UI test.
+- Do not mark the product release-ready based only on simulator builds.
+
+
 ## Repository and build pipeline
 
 - Repository: `alexkaiseroviu-cyber/widget-studio` (public; visibility verified on 2026-12-03).
