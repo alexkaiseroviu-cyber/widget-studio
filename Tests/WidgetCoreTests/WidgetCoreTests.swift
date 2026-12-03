@@ -562,6 +562,17 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertThrowsError(try WidgetPublication.decodeValidated(data))
     }
 
+    func testElementStyleResolvedFontSizeUsesSharedRenderingBounds() {
+        var style = ElementStyle(fontSize: 16)
+        XCTAssertEqual(style.resolvedFontSize, 16)
+
+        style.fontSize = -100
+        XCTAssertEqual(style.resolvedFontSize, 8)
+
+        style.fontSize = 100
+        XCTAssertEqual(style.resolvedFontSize, 48)
+    }
+
     func testEveryWidgetFamilyHasStablePreviewMetricsAndLabel() {
         let expected: [(WidgetFamily, Double, Double, String)] = [
             (.systemSmall, 1, 20, "Small"),
