@@ -7,9 +7,8 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (public; visibility verified on 2026-12-03).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #84, commit `8929ea846144aefa5c428204885f721ebf1a9c21`; Swift tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator artifact upload succeeded. The uploaded artifact is `WidgetStudio-iOS-Simulator-Build` (7,940,079 bytes).
-- CI blocker observed on 2026-12-03: iOS build runs #72–#83 failed before the first workflow step. The affected macOS jobs report `runner_id: 0`, an empty `steps` array, and no downloadable logs. Latest checked attempt: run #83 (job ID 144079389749) failed with runner ID 0 and zero steps. This is not evidence of a Swift compile/test failure. The exact account-side reason is not exposed by the available job-log response; repository Actions permissions have since been inspected and are already set to allow all actions with read/write workflow-token permissions. The user changed repository visibility to public on 2026-12-03 after the included private-repository compute allowance was exhausted. Public repository standard hosted runner usage should be free; a fresh build is required to confirm runner allocation is restored.
-- A temporary automatic retry workflow was removed on 2026-12-03 because it generated additional failed runs without acquiring runners. The main iOS build workflow is retained and can be manually dispatched after hosted-runner access is restored.
+- Latest fully verified build: GitHub Actions run #156, commit `388e0f0966763a7bf6c6ae6fe37ad3bda215782a`; all 53 Swift tests passed, Xcode project generation and package resolution succeeded, the iOS app and WidgetKit extension simulator build succeeded, and the simulator artifact uploaded successfully.
+- Earlier hosted-runner allocation failures (runs #72–#83) were resolved after repository visibility was changed to public. Runs #155 and #156 confirm that GitHub-hosted macOS runner allocation and the full simulator pipeline are working.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
@@ -34,8 +33,8 @@ Last updated: 2026-12-03
 - Appearance model: solid and linear-gradient fills, foreground and border colors, border width, corner radius, opacity, shadows, typography, and font design.
 - Persistent groups, asset references, and saved-style data structures.
 - JSON codec and design validation.
-- Added opt-in validated JSON import/export APIs: `decodeValidated` rejects decoded documents with schema or integrity issues, and `encodeValidated` prevents exporting invalid documents while preserving the permissive legacy `decode`/`encode` APIs for existing stored data. Regression tests cover valid round-trip, invalid import, and invalid export. Swift package tests passed in CI runs #85–#87; full iOS build/artifact stages were still running at last inspection.
-- Added built-in template integrity reporting (`TemplateCatalog.validationIssues`) and regression coverage asserting all seven templates validate, and cloned designs receive independent document/element IDs while preserving family and element structure. New CI verification pending.
+- Added opt-in validated JSON import/export APIs: `decodeValidated` rejects decoded documents with schema or integrity issues, and `encodeValidated` prevents exporting invalid documents while preserving the permissive legacy `decode`/`encode` APIs for existing stored data. Regression tests cover valid round-trip, invalid import, and invalid export. Swift package tests and full iOS simulator build/artifact stages passed in CI runs #85–#87.
+- Added built-in template integrity reporting (`TemplateCatalog.validationIssues`) and regression coverage asserting all seven templates validate, and cloned designs receive independent document/element IDs while preserving family and element structure. Verified in successful CI run #88.
 - Progress parsing supports normalized fractions and percentage values with clamping.
 - Countdown date parsing and ISO-8601 serialization.
 
@@ -60,7 +59,7 @@ Last updated: 2026-12-03
 - Only direct-child regular files with UUID-based names and supported image extensions (`jpg`, `png`, `heic`, `webp`) are eligible. Hidden files, directories, symlinks, unsafe names, and unrelated files are ignored.
 - Referenced files are always retained. Unreferenced files must be older than seven days before selection.
 - Cleanup is suspended while the editor is active, protecting in-memory undo/redo snapshots and image imports. It runs after a successful library load/save and when the editor closes.
-- The selection policy has unit tests authored for referenced files, recent orphans, old orphans, unsafe/unmanaged filenames, and fail-closed reference handling; those tests have not yet been executed against the latest local-cleanup commits because CI could not acquire a runner.
+- The selection policy has unit tests authored for referenced files, recent orphans, old orphans, unsafe/unmanaged filenames, and fail-closed reference handling; those tests passed in the completed simulator CI pipeline.
 - File deletion is constrained to the resolved asset directory; enumeration or deletion errors stop the cleanup pass. This is a best-effort local storage optimization, not a required part of saving or cloud sync.
 - Cleanup now also protects all three persisted documents in unresolved sync conflicts (baseline, local, and remote), as well as saved designs and the currently published WidgetKit document. Shared App Group behavior and real device file cleanup remain untested because signing/device setup is deferred.
 
@@ -124,11 +123,11 @@ Therefore:
 - The editor now exposes all seven supported WidgetKit families in a live preview selector: Small, Medium, Large, Extra Large, Lock Screen Inline, Circular, and Rectangular.
 - Changing the preview family updates the design document, participates in undo history, and persists through the existing save callback.
 - The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
-- The new selector and visual parity change require the current GitHub Actions simulator build to complete before they can be marked build-verified.
+- The selector and preview integration are simulator-build verified in successful run #156.
 
 ## CI queue management
 
-- The iOS build workflow now uses a shared concurrency group and cancels superseded runs, so the newest commit is prioritized instead of allowing every intermediate push to build serially.
+- The iOS build workflow assigns each run a unique concurrency group and sets `cancel-in-progress: false`, so new commits do not cancel queued or running builds.
 - This applies to runs created with the updated workflow configuration; already queued historical runs may still need to drain.
 
 ## Image corner-radius parity
@@ -142,7 +141,7 @@ Therefore:
 - `ElementStyle.resolvedFontSize` centralizes the supported 8–48 point text-size bounds in WidgetCore; both the editor preview and WidgetKit renderer use the same value.
 - A core regression test covers in-range values and both clamp boundaries.
 - The missing-image placeholder now uses the same 8-point inset in the editor preview and WidgetKit renderer.
-- These changes are awaiting the current simulator CI run; visual behavior on physical devices remains unverified.
+- These changes are simulator-build verified in successful run #156; visual behavior on physical devices remains unverified.
 
 ## Known limitations and remaining validation
 
@@ -166,7 +165,7 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - The editor now exposes all seven supported WidgetKit families in a live preview selector: Small, Medium, Large, Extra Large, Lock Screen Inline, Circular, and Rectangular.
 - Changing the preview family updates the design document, participates in undo history, and persists through the existing save callback.
 - The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
-- The new selector and visual parity change require the current GitHub Actions simulator build to complete before they can be marked build-verified.
+- The selector and preview integration are simulator-build verified in successful run #156.
 
 ## Known limitations and remaining validation
 
@@ -252,24 +251,30 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - Asset references are now validated against the managed UUID filename format, supported extension/MIME-type pairing, and the 10 MB byte-count limit before the app or WidgetKit extension loads an image.
 - Asset store read, URL, and remove operations reject malformed asset metadata instead of trusting a path-safe filename alone.
 - Regression tests cover valid and malformed metadata plus import/read/remove file lifecycle.
-- The editor and WidgetKit renderer continue to use the same image fill/fit and nine-position alignment settings. CI verification of this hardening is pending; physical-device rendering and memory behavior remain untested.
+- The editor and WidgetKit renderer continue to use the same image fill/fit and nine-position alignment settings. This hardening is simulator-build verified in successful run #156; physical-device rendering and memory behavior remain untested.
 
 
 ## VoiceOver layer management
 
 - The canvas exposes VoiceOver custom actions to select, move, and resize an element without dragging.
 - The layer list now exposes VoiceOver custom actions to move a layer forward/backward, duplicate it, or delete it, alongside the existing context-menu commands.
-- These controls use the same editor operations and undo checkpoints as their touch/context-menu equivalents. Simulator build verification is pending; physical VoiceOver testing remains outstanding.
+- These controls use the same editor operations and undo checkpoints as their touch/context-menu equivalents. Simulator build verification passed in successful run #156; physical VoiceOver testing remains outstanding.
 
 
 ## Layer-row compiler refactor
 
 - Split layer-row rendering, selection styling, VoiceOver actions, and context-menu actions into smaller SwiftUI view expressions to avoid the Xcode compiler type-check timeout in the iOS simulator build.
 - Preserved layer selection, visibility, move-forward/backward, duplicate, delete, and undo-compatible editor operations.
-- Simulator build verification is pending.
+- Simulator build verification passed in successful run #155.
 
 
 ## Hardware-keyboard editing shortcuts
 
 - The editor toolbar exposes Command-Z for undo, Shift-Command-Z for redo, and Command-S for save when an iPad hardware keyboard is connected.
 - Shortcuts invoke the same bounded history and save operations as the on-screen controls. Hardware-keyboard behavior still requires physical-device verification.
+
+
+## CI action runtime maintenance
+
+- Updated `actions/checkout` and `actions/upload-artifact` from major version 4 to major version 7. The v7 releases run on Node.js 24, removing the Node.js 20 deprecation warning observed in run #156.
+- The next workflow run will verify the upgraded actions end to end.
