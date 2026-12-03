@@ -235,6 +235,7 @@ final class DesignStore {
                 try Task.checkCancellation()
                 guard let id = UUID(uuidString: idString) else { continue }
                 try await cloud.saveDeletion(designID: id, deletedAt: deletedAt)
+                try await cloud.deleteDesign(id)
             }
             saveDeletions()
 
@@ -321,6 +322,16 @@ final class DesignStore {
             designs = merged.values.sorted { $0.updatedAt > $1.updatedAt }
             save()
             saveSyncState()
+
+            // Retain every asset referenced locally or by a cloud design, including
+            // both sides of unresolved conflicts. Only old unreferenced uploads are eligible.
+            let referencedFileNames = Set(
+                (Array(merged.values) + remoteAfterSync).flatMap { $0.assets.map(\.fileName) }
+            )
+            let removedAssets = try await cloud.collectUnusedAssets(
+                referencedFileNames: referencedFileNames,
+                olderThan: Date().addingTimeInterval(-7 * 24 * 60 * 60)
+            )
             if let latest = designs.first {
                 publish(latest)
             } else {
