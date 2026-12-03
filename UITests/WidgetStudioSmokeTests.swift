@@ -46,7 +46,11 @@ final class WidgetStudioSmokeTests: XCTestCase {
                app.frame.contains(headingFrame) {
                 break
             }
-            editorScrollView.swipeUp()
+            // Swipe within the app's actual visible viewport. The scroll view's
+            // accessibility frame can extend beyond the screen when its content is tall.
+            let swipeStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+            let swipeEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            swipeStart.press(forDuration: 0.05, thenDragTo: swipeEnd)
         }
 
         XCTAssertTrue(backgroundHeading.isHittable, "The canvas background heading should be reachable by scrolling.")
