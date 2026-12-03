@@ -37,6 +37,9 @@ targets:
       - path: AppleApp/WidgetExtension
     info:
       path: AppleApp/WidgetExtension/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     dependencies:
       - package: WidgetStudioCore
         product: WidgetCore
