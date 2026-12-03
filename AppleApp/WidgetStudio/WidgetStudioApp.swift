@@ -94,6 +94,7 @@ final class DesignStore {
     var isCloudSyncing = false
     private var automaticSyncTask: Task<Void, Never>?
     private var pendingAutomaticSync = false
+    private var isEditorActive = false
 
     init() {
         load()
@@ -130,6 +131,7 @@ final class DesignStore {
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return }
         designs = decoded.filter { deletedDesigns[$0.id.uuidString] == nil }
+        performLocalAssetCleanup()
     }
 
     private func saveSyncState() {
@@ -149,6 +151,36 @@ final class DesignStore {
     func save() {
         guard let data = try? JSONEncoder().encode(designs) else { return }
         UserDefaults.standard.set(data, forKey: key)
+        performLocalAssetCleanup()
+    }
+
+    func setEditorActive(_ active: Bool) {
+        isEditorActive = active
+        if !active { performLocalAssetCleanup() }
+    }
+
+    /// Uses every persisted design plus the document currently published to WidgetKit.
+    /// Any failed decode aborts cleanup rather than risking deletion of a live image.
+    private func performLocalAssetCleanup() {
+        guard !isEditorActive, let assetStore,
+              let savedData = UserDefaults.standard.data(forKey: key),
+              let savedDesigns = try? JSONDecoder().decode([WidgetDesignDocument].self, from: savedData) else { return }
+
+        var referenceDocuments = savedDesigns
+        if let publishedData = sharedDefaults?.data(forKey: WidgetPublication.defaultsKey) {
+            guard let published = try? WidgetPublication.decode(publishedData) else { return }
+            referenceDocuments.append(published)
+        }
+        let referencedFileNames = Set(referenceDocuments.flatMap { $0.assets.map(\\.fileName) })
+        let cutoff = Date().addingTimeInterval(-7 * 24 * 60 * 60)
+        do {
+            _ = try assetStore.collectUnusedAssets(
+                referencedFileNames: referencedFileNames,
+                olderThan: cutoff
+            )
+        } catch {
+            // Storage cleanup is best-effort; preserve assets if enumeration or deletion fails.
+        }
     }
 
     func insert(_ document: WidgetDesignDocument) {
@@ -188,6 +220,7 @@ final class DesignStore {
             sharedDefaults?.removeObject(forKey: WidgetPublication.defaultsKey)
             WidgetCenter.shared.reloadAllTimelines()
         }
+        performLocalAssetCleanup()
         scheduleAutomaticSync()
     }
 
@@ -550,6 +583,8 @@ struct DesignLibraryView: View {
     private func destination(for id: UUID) -> some View {
         if let design = store.designs.first(where: { $0.id == id }) {
             WidgetEditorView(initialDocument: design) { store.update($0) }
+                .onAppear { store.setEditorActive(true) }
+                .onDisappear { store.setEditorActive(false) }
         }
     }
 }
