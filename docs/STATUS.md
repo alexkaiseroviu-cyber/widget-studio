@@ -7,12 +7,12 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build before the newest regression-test commit: GitHub Actions run #49, commit `fc167b26e40ff95f3e7ccb3668a006d0c2ba3a3c`; succeeded.
+- Latest fully verified build: GitHub Actions run #50, commit `c6d56c3cf61a1084f6860762d9d3af5cea4e4432`; succeeded.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
 - Battery telemetry and WidgetKit rendering passed CI runs #42–#45, including Swift package tests, iOS app/widget compilation, and simulator artifact upload.
-- Chart data model, parser, editor controls, Swift Charts editor preview, and WidgetKit line/bar rendering all passed CI runs #46–#49. Each workflow completed successfully, including app and widget compilation and simulator artifact upload.
+- Chart data model, parser, editor controls, Swift Charts editor preview, and WidgetKit line/bar rendering all passed CI runs #45–#50. Each workflow completed successfully, including app and widget compilation and simulator artifact upload. Run #50 additionally passed malformed/non-finite input handling and chart document-persistence regression tests.
 
 ## Implemented
 
@@ -73,7 +73,7 @@ Therefore:
 - Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
 - App Group entitlements use placeholder identifiers until Apple Developer setup is funded.
 - Battery telemetry is implemented and simulator-build verified as a last-known snapshot: the iOS app enables UIDevice battery monitoring, writes the reading to App Group defaults, and requests WidgetKit timeline reloads when the app is active or battery notifications arrive. The widget renders the stored percentage; it does not poll continuously in the background. Physical-device refresh behavior remains untested.
-- Chart data model, parsing, editor controls, editor preview, and WidgetKit line/bar rendering are implemented and simulator-build verified in CI runs #46–#49. Additional malformed-input and document-persistence regression tests have been added; their CI run is pending. Physical-device visual QA remains outstanding.
+- Chart data model, parsing, editor controls, editor preview, and WidgetKit line/bar rendering are implemented and simulator-build verified in CI runs #46–#49. Additional malformed-input, non-finite input, and document-persistence regression tests passed in CI run #50. Physical-device visual QA remains outstanding.
 - Supabase end-to-end runtime behavior requires signed-in simulator/device validation.
 - Cloud deletion propagation, robust conflict-resolution UI, and automatic background sync are not complete.
 - Image binary garbage collection and remote storage cleanup for assets no longer referenced are future work.
