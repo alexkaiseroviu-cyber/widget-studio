@@ -105,7 +105,38 @@ Therefore:
 - The uploaded simulator `.app` is not installable on a physical iPhone and is not a TestFlight package.
 - When the user is ready to fund enrollment, replace placeholder identifiers with identifiers registered to their Apple Developer team and configure signing secrets securely in GitHub.
 
+## Shared widget-family preview metrics
+
+- `WidgetFamily` in WidgetCore now owns the editor preview aspect ratio, corner radius, and display label for all seven supported families.
+- The editor reads these shared metrics rather than maintaining a second family mapping.
+- The WidgetKit renderer reads the shared family corner-radius values, keeping its clipping behavior aligned with the editor preview.
+- A core regression test asserts complete family coverage and the expected values for each family. Actual rendered dimensions remain device-dependent; preview aspect ratios are approximations, not claims about fixed system widget pixel sizes.
+
 ## Widget-family preview selection
+
+- The editor now exposes all seven supported WidgetKit families in a live preview selector: Small, Medium, Large, Extra Large, Lock Screen Inline, Circular, and Rectangular.
+- Changing the preview family updates the design document, participates in undo history, and persists through the existing save callback.
+- The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
+- The new selector and visual parity change require the current GitHub Actions simulator build to complete before they can be marked build-verified.
+
+## Known limitations and remaining validation
+
+- Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
+- App Group entitlements use placeholder identifiers until Apple Developer setup is funded.
+- Battery telemetry is implemented and simulator-build verified as a last-known snapshot: the iOS app enables UIDevice battery monitoring, writes the reading to App Group defaults, and requests WidgetKit timeline reloads when the app is active or battery notifications arrive. The widget renders the stored percentage; it does not poll continuously in the background. Physical-device refresh behavior remains untested.
+- Chart data model, parsing, editor controls, editor preview, and WidgetKit line/bar rendering are implemented and simulator-build verified in CI runs #46–#49. Additional malformed-input, non-finite input, and document-persistence regression tests passed in CI run #50. Physical-device visual QA remains outstanding.
+- Supabase end-to-end runtime behavior requires signed-in simulator/device validation.
+- Cloud deletion propagation is implemented and simulator-build verified; live multi-device deletion behavior still requires signed-in runtime testing.
+- Conflict detection and manual conflict-resolution UI are implemented and simulator-build verified. Live conflict resolution across signed-in devices remains untested.
+- Automatic cloud sync is debounced after local create/edit/delete operations and when the app becomes active; overlapping requests are queued for a follow-up sync. The library exposes sync status and a retry action for failed syncs.
+- Best-effort iOS background refresh is registered with `BGTaskScheduler` using `BGAppRefreshTask`, the permitted task identifier, and the `fetch` background mode. Refresh requests ask for an earliest start 15 minutes later, but iOS controls actual scheduling and may defer or omit execution. The task checks authentication, re-schedules after completion, and responds to task expiration with cancellation checkpoints. Device-level scheduling and live background network behavior remain untested.
+- Cloud asset cleanup is implemented and simulator-build verified, but has not yet been exercised with a signed-in runtime containing actual objects. The live `widget-assets` bucket and `public.assets` table were both empty at implementation time, so no user files were deleted during development.
+- Accessibility, localization, performance, privacy review, and full release QA remain outstanding.
+
+## Development rule
+
+Only mark a feature as verified after the relevant CI build or runtime test has completed successfully. Keep simulator build status separate from device signing and distribution status.
+
 
 - The editor now exposes all seven supported WidgetKit families in a live preview selector: Small, Medium, Large, Extra Large, Lock Screen Inline, Circular, and Rectangular.
 - Changing the preview family updates the design document, participates in undo history, and persists through the existing save callback.
