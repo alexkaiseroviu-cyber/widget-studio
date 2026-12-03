@@ -160,7 +160,7 @@ private struct WidgetStudioWidgetView: View {
         case .image:
             if let asset = entry.document?.assets.first(where: { $0.id == element.assetID }),
                let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier),
-               AssetFileStore.isSafeFileName(asset.fileName),
+               AssetFileStore.isValidAssetReference(asset),
                let image = UIImage(contentsOfFile: container.appendingPathComponent("WidgetAssets", isDirectory: true).appendingPathComponent(asset.fileName).path) {
                 Image(uiImage: image).resizable()
                     .aspectRatio(contentMode: element.imageContentMode == .fit ? .fit : .fill)
