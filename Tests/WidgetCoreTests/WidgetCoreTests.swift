@@ -674,4 +674,46 @@ final class WidgetCoreTests: XCTestCase {
         }
     }
 
+
+    func testDesignValidatorRejectsUnsupportedTypographyValues() {
+        let frame = NormalizedRect(x: 0.1, y: 0.1, width: 0.8, height: 0.3)
+
+        var invalidWeight = ElementStyle()
+        invalidWeight.fontWeight = "ultra-bold"
+        let weightDocument = WidgetDesignDocument(name: "Invalid weight",
+            elements: [DesignElement(kind: .text, frame: frame, style: invalidWeight)])
+        XCTAssertTrue(DesignValidator.validate(weightDocument).contains(.invalidStyle(weightDocument.elements[0].id)))
+
+        var invalidDesign = ElementStyle()
+        invalidDesign.fontDesign = "comic"
+        let designDocument = WidgetDesignDocument(name: "Invalid typeface",
+            elements: [DesignElement(kind: .text, frame: frame, style: invalidDesign)])
+        XCTAssertTrue(DesignValidator.validate(designDocument).contains(.invalidStyle(designDocument.elements[0].id)))
+
+        let invalidAlignment = DesignElement(kind: .text, frame: frame, textAlignment: "justify")
+        let alignmentDocument = WidgetDesignDocument(name: "Invalid alignment", elements: [invalidAlignment])
+        XCTAssertTrue(DesignValidator.validate(alignmentDocument).contains(.invalidStyle(invalidAlignment.id)))
+    }
+
+    func testDesignValidatorAcceptsSupportedTypographyValues() {
+        let weights = ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]
+        let designs = ["default", "rounded", "serif", "monospaced"]
+        let alignments: [String?] = [nil, "leading", "center", "trailing"]
+
+        for weight in weights {
+            for design in designs {
+                for alignment in alignments {
+                    let element = DesignElement(kind: .text,
+                        frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.3),
+                        style: ElementStyle(fontWeight: weight, fontDesign: design),
+                        textAlignment: alignment)
+                    let document = WidgetDesignDocument(name: "Supported typography", elements: [element])
+                    XCTAssertTrue(DesignValidator.validate(document).isEmpty,
+                                  "\\(weight), \\(design), \\(alignment ?? "nil")")
+                }
+            }
+        }
+    }
+
+
 }

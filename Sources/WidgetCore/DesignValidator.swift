@@ -77,6 +77,10 @@ public enum DesignValidator {
         if let color = style.foregroundHex, !isValid(hex: color) { return false }
         if let color = style.borderHex, !isValid(hex: color) { return false }
         if let color = style.shadowHex, !isValid(hex: color) { return false }
+        let validWeights: Set<String> = ["ultralight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]
+        let validDesigns: Set<String> = ["default", "rounded", "serif", "monospaced"]
+        guard validWeights.contains(style.fontWeight.lowercased()),
+              validDesigns.contains(style.fontDesign.lowercased()) else { return false }
         if let fill = style.fill, !isValid(fill: fill) { return false }
         return true
     }
