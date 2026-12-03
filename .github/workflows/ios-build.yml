@@ -26,10 +26,7 @@ on:
 permissions:
   contents: read
 
-# Keep each validation run intact; do not cancel a queued or active build.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+# No concurrency group: GitHub must retain every commit's validation run.
 
 jobs:
   build:
@@ -47,6 +44,21 @@ jobs:
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
         run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Verify generated WidgetKit extension metadata
+        run: |
+          GENERATED_PLIST="AppleApp/WidgetExtension/Info.plist"
+          if [ ! -f "$GENERATED_PLIST" ]; then
+            echo "XcodeGen did not produce the widget extension Info.plist."
+            exit 1
+          fi
+          plutil -lint "$GENERATED_PLIST"
+          GENERATED_POINT="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$GENERATED_PLIST")"
+          if [ "$GENERATED_POINT" != "com.apple.widgetkit-extension" ]; then
+            echo "XcodeGen produced an invalid extension point: '$GENERATED_POINT'"
+            plutil -p "$GENERATED_PLIST"
+            exit 1
+          fi
+          echo "XcodeGen metadata verified: $GENERATED_POINT"
       - name: Build iOS app and widget extension
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
