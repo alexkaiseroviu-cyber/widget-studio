@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #54, commit `bdad66355278a8a2ced12033d0cc548f4f81bd32`; succeeded.
+- Latest fully verified build: GitHub Actions run #58, commit `cb08eb91bc988ebd6bda3fc9334f42706c693b9c`; succeeded, including Swift tests, Xcode project generation, dependency resolution, app/widget compilation, and simulator artifact upload.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
@@ -57,8 +57,12 @@ Last updated: 2026-12-03
 - Email/password authentication and manual design sync client are implemented.
 - Cloud sync uploads/hydrates image assets and merges design records using update timestamps.
 - Durable deletion tombstones are stored locally and synchronized through the owner-scoped `design_deletions` table; tombstones suppress stale design copies during merge.
+- Baseline-aware cloud conflict detection compares local and remote document content against each device's last successfully synchronized snapshot, excluding `updatedAt` metadata.
+- Concurrent divergent edits are retained as conflict records rather than silently overwritten. The library exposes explicit actions to keep this device's version, keep the cloud version, or preserve both under a new design ID.
+- Sync baselines and unresolved conflict snapshots persist locally across app launches. Legacy installations without a baseline use the previous timestamp-based first-sync behavior and establish a baseline after synchronization.
 - Migration `003_design_deletion_tombstones.sql` is applied to the Supabase project. The table, three owner-scoped RLS policies, and authenticated SELECT/INSERT/UPDATE grants were verified directly; Supabase security advisors returned no lints for this change.
 - Deletion propagation implementation passed simulator CI runs #53 and #54, including app and widget compilation and simulator artifact upload.
+- Conflict-decision unit tests cover local-only changes, remote-only changes, divergent concurrent edits, identical concurrent edits, unchanged documents, and first-sync fallback. GitHub Actions run #58 passed all tests and compiled the iOS app and WidgetKit extension; the simulator artifact uploaded successfully.
 - End-to-end authentication, Data API, and Storage operations from an actual signed-in iOS runtime remain unverified.
 
 ## Apple signing and distribution — deliberately deferred
@@ -79,7 +83,8 @@ Therefore:
 - Chart data model, parsing, editor controls, editor preview, and WidgetKit line/bar rendering are implemented and simulator-build verified in CI runs #46–#49. Additional malformed-input, non-finite input, and document-persistence regression tests passed in CI run #50. Physical-device visual QA remains outstanding.
 - Supabase end-to-end runtime behavior requires signed-in simulator/device validation.
 - Cloud deletion propagation is implemented and simulator-build verified; live multi-device deletion behavior still requires signed-in runtime testing.
-- Robust conflict-resolution UI and automatic background sync are not complete.
+- Conflict detection and manual conflict-resolution UI are implemented and simulator-build verified. Live conflict resolution across signed-in devices remains untested.
+- Automatic background sync is not complete.
 - Image binary garbage collection and remote storage cleanup for assets no longer referenced are future work.
 - Accessibility, localization, performance, privacy review, and full release QA remain outstanding.
 
