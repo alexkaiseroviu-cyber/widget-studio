@@ -28,7 +28,7 @@ permissions:
 
 # Keep each validation run intact; do not cancel a queued or active build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -102,4 +102,4 @@ jobs:
             DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app
             DemoScreenshots/**
             WidgetStudioUITests.xcresult
-          if-no-files-found: warn
+          if-no-files-found: error
