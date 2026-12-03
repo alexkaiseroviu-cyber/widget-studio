@@ -3,7 +3,9 @@ import XCTest
 
 final class WidgetCoreTests: XCTestCase {
     func testDocumentRoundTripPreservesGroupsAssetsAndStyles() throws {
-        let asset = AssetReference(fileName: "cover.png", mimeType: "image/png", byteCount: 2048)
+        let assetID = UUID()
+        let asset = AssetReference(id: assetID, fileName: "\(assetID.uuidString.lowercased()).png",
+                                   mimeType: "image/png", byteCount: 2048)
         let groupID = UUID()
         let element = DesignElement(kind: .image, frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8), assetID: asset.id, groupID: groupID)
         let group = DesignGroup(id: groupID, name: "Hero", elementIDs: [element.id])
@@ -253,6 +255,40 @@ final class WidgetCoreTests: XCTestCase {
         let second = AssetReference(id: assetID, fileName: "second.jpg", mimeType: "image/jpeg", byteCount: 10)
         let issues = DesignValidator.validate(.init(name: "Duplicate assets", assets: [first, second]))
         XCTAssertTrue(issues.contains(.duplicateAssetID(assetID)))
+    }
+
+    func testDesignValidatorRejectsMalformedAssetMetadata() {
+        let unsafeID = UUID()
+        let unsafeName = AssetReference(
+            id: unsafeID, fileName: "../outside.jpg", mimeType: "image/jpeg", byteCount: 128
+        )
+        let mismatchID = UUID()
+        let mismatchedMIME = AssetReference(
+            id: mismatchID, fileName: "\(mismatchID.uuidString.lowercased()).png",
+            mimeType: "image/jpeg", byteCount: 128
+        )
+        let oversizedID = UUID()
+        let oversized = AssetReference(
+            id: oversizedID, fileName: "\(oversizedID.uuidString.lowercased()).jpg",
+            mimeType: "image/jpeg", byteCount: AssetFileStore.maximumAssetBytes + 1
+        )
+
+        let issues = DesignValidator.validate(.init(
+            name: "Malformed assets", assets: [unsafeName, mismatchedMIME, oversized]
+        ))
+
+        XCTAssertTrue(issues.contains(.invalidAsset(unsafeID)))
+        XCTAssertTrue(issues.contains(.invalidAsset(mismatchID)))
+        XCTAssertTrue(issues.contains(.invalidAsset(oversizedID)))
+    }
+
+    func testDesignValidatorAcceptsManagedAssetMetadata() {
+        let id = UUID()
+        let asset = AssetReference(
+            id: id, fileName: "\(id.uuidString.lowercased()).webp",
+            mimeType: "image/webp", byteCount: 512
+        )
+        XCTAssertTrue(DesignValidator.validate(.init(name: "Managed asset", assets: [asset])).isEmpty)
     }
     func testRejectsInvalidDocumentBackground() {
         let document = WidgetDesignDocument(name: "Bad background", background: .solid(hex: "#GG0000"))

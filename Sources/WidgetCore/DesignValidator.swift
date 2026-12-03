@@ -5,6 +5,7 @@ public enum DesignValidationIssue: Equatable, Sendable {
     case duplicateElementID(UUID)
     case duplicateGroupID(UUID)
     case duplicateAssetID(UUID)
+    case invalidAsset(UUID)
     case invalidFrame(UUID)
     case frameOutsideCanvas(UUID)
     case invalidOpacity(UUID)
@@ -47,8 +48,13 @@ public enum DesignValidator {
             }
         }
         var seenAssets = Set<UUID>()
-        for asset in document.assets where !seenAssets.insert(asset.id).inserted {
-            issues.append(.duplicateAssetID(asset.id))
+        for asset in document.assets {
+            if !seenAssets.insert(asset.id).inserted {
+                issues.append(.duplicateAssetID(asset.id))
+            }
+            if !AssetFileStore.isValidAssetReference(asset) {
+                issues.append(.invalidAsset(asset.id))
+            }
         }
         var seenGroups = Set<UUID>()
         var membershipCount: [UUID: Int] = [:]
