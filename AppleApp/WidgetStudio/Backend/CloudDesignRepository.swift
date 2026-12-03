@@ -47,7 +47,7 @@ struct CloudDesignRepository {
         let path = "\(userID.uuidString)/\(asset.fileName)"
         try await client.storage.from("widget-assets").upload(
             path: path,
-            file: data,
+            data: data,
             options: FileOptions(contentType: asset.mimeType, upsert: true)
         )
     }
@@ -55,7 +55,7 @@ struct CloudDesignRepository {
     func downloadAsset(_ asset: AssetReference) async throws -> Data {
         let userID = try await currentUserID()
         let path = "\(userID.uuidString)/\(asset.fileName)"
-        return try await client.storage.from("widget-assets").download(path)
+        return try await client.storage.from("widget-assets").download(path: path)
     }
 
     func fetchAll() async throws -> [WidgetDesignDocument] {
