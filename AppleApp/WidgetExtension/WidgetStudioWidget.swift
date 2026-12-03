@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import WidgetKit
 import UIKit
 import WidgetCore
@@ -148,7 +149,24 @@ private struct WidgetStudioWidgetView: View {
                 Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(foreground.opacity(0.7))
             }
         case .chart:
-            Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(foreground)
+            let values = WidgetChartData.values(from: element.content)
+            if values.isEmpty {
+                Text("No chart data").font(.caption2).foregroundStyle(foreground)
+            } else {
+                Chart {
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        if WidgetChartData.type(from: element.content) == .line {
+                            LineMark(x: .value("Point", index + 1), y: .value("Value", value))
+                                .interpolationMethod(.catmullRom).foregroundStyle(foreground)
+                        } else {
+                            BarMark(x: .value("Point", index + 1), y: .value("Value", value)).foregroundStyle(foreground)
+                        }
+                    }
+                }
+                .chartXAxis(.hidden).chartYAxis(.hidden)
+                .chartYScale(domain: .automatic(includesZero: true))
+                .padding(4)
+            }
         }
     }
 
