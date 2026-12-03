@@ -54,6 +54,15 @@ public enum TemplateCatalog {
         all.filter { $0.family == family }
     }
 
+    /// Returns validation issues keyed by template identifier; an empty result means
+    /// every built-in template is safe to offer as a starting design.
+    public static var validationIssues: [String: [DesignValidationIssue]] {
+        Dictionary(uniqueKeysWithValues: all.compactMap { template in
+            let issues = DesignValidator.validate(template.document)
+            return issues.isEmpty ? nil : (template.id, issues)
+        })
+    }
+
     private static func makeSmallFocus() -> WidgetTemplate {
         let title = DesignElement(kind: .text, frame: .init(x: 0.10, y: 0.14, width: 0.80, height: 0.22), content: "FOCUS", style: .init(foregroundHex: "#A5B4FC", fontSize: 12, fontWeight: "bold", fontDesign: "rounded"))
         let value = DesignElement(kind: .text, frame: .init(x: 0.10, y: 0.38, width: 0.80, height: 0.38), content: "82%", style: .init(foregroundHex: "#FFFFFF", fontSize: 38, fontWeight: "bold", fontDesign: "rounded"))
