@@ -174,6 +174,17 @@ final class WidgetCoreTests: XCTestCase {
         let issues = DesignValidator.validate(.init(name: "Duplicate assets", assets: [first, second]))
         XCTAssertTrue(issues.contains(.duplicateAssetID(assetID)))
     }
+    func testRejectsInvalidDocumentBackground() {
+        let document = WidgetDesignDocument(name: "Bad background", background: .solid(hex: "#GG0000"))
+        XCTAssertTrue(DesignValidator.validate(document).contains(.invalidBackground))
+    }
+
+    func testRejectsInvalidSavedAppearancePreset() {
+        let preset = SavedStyle(name: "Broken", style: ElementStyle(fontSize: -.infinity))
+        let document = WidgetDesignDocument(name: "Bad preset", savedStyles: [preset])
+        XCTAssertTrue(DesignValidator.validate(document).contains(.invalidSavedStyle(preset.id)))
+    }
+
     func testTemplateCatalogCoversEveryWidgetFamily() {
         XCTAssertEqual(Set(TemplateCatalog.all.map(\.family)), Set(WidgetFamily.allCases))
         XCTAssertEqual(TemplateCatalog.all.count, WidgetFamily.allCases.count)
