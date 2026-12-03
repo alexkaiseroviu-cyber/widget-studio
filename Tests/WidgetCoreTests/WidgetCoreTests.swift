@@ -709,7 +709,7 @@ final class WidgetCoreTests: XCTestCase {
                         textAlignment: alignment)
                     let document = WidgetDesignDocument(name: "Supported typography", elements: [element])
                     XCTAssertTrue(DesignValidator.validate(document).isEmpty,
-                                  "\\(weight), \\(design), \\(alignment ?? "nil")")
+                                   "\(weight), \(design), \(alignment ?? "nil")")
                 }
             }
         }
