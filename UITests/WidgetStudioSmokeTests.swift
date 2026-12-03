@@ -30,18 +30,26 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(editorScrollView.waitForExistence(timeout: 5), "The editor content should remain vertically scrollable.")
         let backgroundHeading = app.staticTexts["CANVAS BACKGROUND"]
         XCTAssertTrue(backgroundHeading.waitForExistence(timeout: 5), "The canvas background controls should exist above the preview.")
-        let backgroundPicker = app.segmentedControls["background-fill-picker"]
-        XCTAssertTrue(backgroundPicker.waitForExistence(timeout: 5), "The canvas background fill control should exist.")
+        let backgroundPicker = app.otherElements["background-fill-picker"]
+        let solidBackground = app.buttons["background-fill-solid"]
+        let gradientBackground = app.buttons["background-fill-gradient"]
+        XCTAssertTrue(backgroundPicker.waitForExistence(timeout: 5), "The canvas background fill controls should exist.")
+        XCTAssertTrue(solidBackground.exists, "The Solid background option should exist.")
+        XCTAssertTrue(gradientBackground.exists, "The Gradient background option should exist.")
 
         // Global canvas styling must be visible without scrolling past the preview.
         XCTAssertTrue(backgroundHeading.isHittable, "The canvas background heading should be visible when the editor opens.")
-        XCTAssertTrue(backgroundPicker.isHittable, "The canvas background fill control should be visible and interactive when the editor opens.")
+        XCTAssertTrue(solidBackground.isHittable, "The Solid background option should be visible and interactive when the editor opens.")
+        XCTAssertTrue(gradientBackground.isHittable, "The Gradient background option should be visible and interactive when the editor opens.")
         XCTAssertTrue(editorScrollView.frame.contains(backgroundHeading.frame), "The full background heading should be inside the visible editor viewport.")
-        XCTAssertTrue(editorScrollView.frame.contains(backgroundPicker.frame), "The full background control should be inside the visible editor viewport.")
+        XCTAssertTrue(editorScrollView.frame.contains(solidBackground.frame), "The Solid option should be inside the visible editor viewport.")
+        XCTAssertTrue(editorScrollView.frame.contains(gradientBackground.frame), "The Gradient option should be inside the visible editor viewport.")
         XCTAssertTrue(app.frame.contains(backgroundHeading.frame), "The background heading should be inside the app's visible screen.")
-        XCTAssertTrue(app.frame.contains(backgroundPicker.frame), "The background control should be inside the app's visible screen.")
-        backgroundPicker.tap()
-        attachScreenshot(of: app, named: "03-widget-editor-scrolled")
+        XCTAssertTrue(app.frame.contains(solidBackground.frame), "The Solid option should be inside the app's visible screen.")
+        XCTAssertTrue(app.frame.contains(gradientBackground.frame), "The Gradient option should be inside the app's visible screen.")
+        gradientBackground.tap()
+        XCTAssertTrue(app.buttons["background-fill-gradient"].isSelected, "Selecting Gradient should update the background mode.")
+        attachScreenshot(of: app, named: "03-widget-editor-background-controls")
     }
 
     @MainActor
