@@ -14,4 +14,14 @@ public enum WidgetPublication {
     public static func decode(_ data: Data) throws -> WidgetDesignDocument {
         try DesignDocumentCodec.decode(data)
     }
+
+    /// Publishes only documents that satisfy the shared design integrity rules.
+    public static func encodeValidated(_ document: WidgetDesignDocument) throws -> Data {
+        try DesignDocumentCodec.encodeValidated(document)
+    }
+
+    /// Loads only documents that satisfy the shared design integrity rules.
+    public static func decodeValidated(_ data: Data) throws -> WidgetDesignDocument {
+        try DesignDocumentCodec.decodeValidated(data)
+    }
 }
