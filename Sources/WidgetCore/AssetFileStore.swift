@@ -5,6 +5,7 @@ public enum AssetFileStoreError: Error, Equatable {
     case emptyData
     case fileTooLarge(Int)
     case invalidFileName
+    case invalidAssetData
 }
 
 /// Stores widget image bytes in a directory shared by the app and WidgetKit extension.
@@ -46,8 +47,11 @@ public struct AssetFileStore: Sendable {
     public func data(for asset: AssetReference) throws -> Data {
         guard Self.isValidAssetReference(asset) else { throw AssetFileStoreError.invalidFileName }
         let data = try Data(contentsOf: rootURL.appendingPathComponent(asset.fileName, isDirectory: false))
-        guard data.count == asset.byteCount, data.count <= Self.maximumAssetBytes else {
+        guard data.count <= Self.maximumAssetBytes else {
             throw AssetFileStoreError.fileTooLarge(data.count)
+        }
+        guard data.count == asset.byteCount else {
+            throw AssetFileStoreError.invalidAssetData
         }
         return data
     }
@@ -58,7 +62,7 @@ public struct AssetFileStore: Sendable {
     }
 
     public func remove(_ asset: AssetReference) throws {
-        guard Self.isSafeFileName(asset.fileName) else { throw AssetFileStoreError.invalidFileName }
+        guard Self.isValidAssetReference(asset) else { throw AssetFileStoreError.invalidFileName }
         let url = rootURL.appendingPathComponent(asset.fileName, isDirectory: false)
         if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
     }
@@ -127,7 +131,9 @@ public struct AssetFileStore: Sendable {
         case "webp": expectedMIMEType = "image/webp"
         default: return false
         }
-        return asset.mimeType.lowercased() == expectedMIMEType
+        let identifier = URL(fileURLWithPath: asset.fileName).deletingPathExtension().lastPathComponent
+        return identifier == asset.id.uuidString.lowercased()
+            && asset.mimeType.lowercased() == expectedMIMEType
     }
 
     public static func isSafeFileName(_ value: String) -> Bool {

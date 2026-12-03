@@ -23,11 +23,13 @@ struct WidgetStudioApp: App {
                 return
             }
             let syncTask = Task { @MainActor in
+                let succeeded: Bool
                 if await store.cloudSessionAvailable() {
-                    await store.syncCloud()
+                    succeeded = await store.syncCloud()
+                } else {
+                    succeeded = false
                 }
                 guard !Task.isCancelled else { return }
-                let succeeded = store.cloudMessage?.hasPrefix("Synced ") == true
                 refreshTask.setTaskCompleted(success: succeeded)
                 Self.scheduleBackgroundRefresh()
             }
@@ -256,11 +258,12 @@ final class DesignStore {
         await cloud.hasSession()
     }
 
-    func syncCloud() async {
+    @discardableResult
+    func syncCloud() async -> Bool {
         guard !isCloudSyncing else {
             // Do not lose an edit-triggered sync if a previous network sync is still running.
             pendingAutomaticSync = true
-            return
+            return false
         }
         isCloudSyncing = true
         defer {
@@ -389,10 +392,13 @@ final class DesignStore {
                 WidgetCenter.shared.reloadAllTimelines()
             }
             cloudMessage = "Synced \(designs.count) designs. Removed \(removedAssets) unused cloud images."
+            return true
         } catch is CancellationError {
             cloudMessage = "Background sync was paused by iOS."
+            return false
         } catch {
             cloudMessage = "Sync failed: \(error.localizedDescription)"
+            return false
         }
     }
 

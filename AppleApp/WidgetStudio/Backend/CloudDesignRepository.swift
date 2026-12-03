@@ -43,6 +43,15 @@ struct CloudDesignRepository {
     }
 
     func uploadAsset(_ asset: AssetReference, data: Data) async throws {
+        guard AssetFileStore.isValidAssetReference(asset) else {
+            throw AssetFileStoreError.invalidFileName
+        }
+        guard data.count <= AssetFileStore.maximumAssetBytes else {
+            throw AssetFileStoreError.fileTooLarge(data.count)
+        }
+        guard data.count == asset.byteCount else {
+            throw AssetFileStoreError.invalidAssetData
+        }
         let userID = try await currentUserID()
         let path = "\(userID.uuidString)/\(asset.fileName)"
         try await client.storage.from("widget-assets").upload(
@@ -75,7 +84,7 @@ struct CloudDesignRepository {
         let userID = try await currentUserID()
         let ownerPrefix = "\(userID.uuidString)/"
         let referencedPaths = Set(referencedFileNames
-            .filter { AssetFileStore.isSafeFileName($0) }
+            .filter { AssetFileStore.isManagedAssetFileName($0) }
             .map { ownerPrefix + $0 })
         let records: [CloudAssetRecord] = try await client.from("assets")
             .select()
@@ -88,7 +97,14 @@ struct CloudDesignRepository {
             && !referencedPaths.contains(record.storagePath) {
             try Task.checkCancellation()
             let fileName = String(record.storagePath.dropFirst(ownerPrefix.count))
-            guard AssetFileStore.isSafeFileName(fileName) else { continue }
+            let asset = AssetReference(
+                id: record.id,
+                fileName: fileName,
+                mimeType: record.mimeType,
+                byteCount: record.byteCount
+            )
+            guard AssetFileStore.isValidAssetReference(asset),
+                  record.storagePath == ownerPrefix + fileName else { continue }
             try await client.storage.from("widget-assets").remove(paths: [record.storagePath])
             try await client.from("assets")
                 .delete()
@@ -100,9 +116,19 @@ struct CloudDesignRepository {
     }
 
     func downloadAsset(_ asset: AssetReference) async throws -> Data {
+        guard AssetFileStore.isValidAssetReference(asset) else {
+            throw AssetFileStoreError.invalidFileName
+        }
         let userID = try await currentUserID()
         let path = "\(userID.uuidString)/\(asset.fileName)"
-        return try await client.storage.from("widget-assets").download(path: path)
+        let data = try await client.storage.from("widget-assets").download(path: path)
+        guard data.count <= AssetFileStore.maximumAssetBytes else {
+            throw AssetFileStoreError.fileTooLarge(data.count)
+        }
+        guard data.count == asset.byteCount else {
+            throw AssetFileStoreError.invalidAssetData
+        }
+        return data
     }
 
     func fetchAll() async throws -> [WidgetDesignDocument] {
