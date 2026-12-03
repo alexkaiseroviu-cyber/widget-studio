@@ -42,16 +42,19 @@ struct WidgetEditorView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .keyboardShortcut("z", modifiers: .command)
                     .accessibilityLabel("Undo")
-                    .accessibilityHint("Reverts the most recent editing action")
+                    .accessibilityHint("Reverts the most recent editing action. Shortcut: Command-Z")
                     .disabled(!history.canUndo)
                 Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
                     .accessibilityLabel("Redo")
-                    .accessibilityHint("Restores the action most recently undone")
+                    .accessibilityHint("Restores the action most recently undone. Shortcut: Shift-Command-Z")
                     .disabled(!history.canRedo)
                 Button { commitAndSave() } label: { Image(systemName: "square.and.arrow.down") }
+                    .keyboardShortcut("s", modifiers: .command)
                     .accessibilityLabel("Save design")
-                    .accessibilityHint("Saves the current widget design")
+                    .accessibilityHint("Saves the current widget design. Shortcut: Command-S")
             }
         }
         .onChange(of: selectedPhoto) { _, item in

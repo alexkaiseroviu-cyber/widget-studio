@@ -42,11 +42,13 @@ The built-in template catalog contains starter designs for all seven supported W
 
 The editor supports local design persistence, layer editing, image import, image fit/fill alignment, and WidgetKit publication. The extension renders the supported design elements from the shared document.
 
+On iPad with a hardware keyboard, the editor supports Command-Z to undo, Shift-Command-Z to redo, and Command-S to save.
+
 ## Supabase backend
 
 The iOS client connects to the selected Supabase Free-plan project using its publishable key. Never embed a Supabase secret/service-role key in the app. Authenticated database and storage access is intended to be constrained by row-level security (RLS) and owner-scoped storage policies.
 
-The live project's migrations are tracked in `backend/migrations/`. Cloud sync is opt-in and manual from the account screen. It includes design-document synchronization and associated image asset transfer; remote deletion propagation, conflict-resolution UI, and automatic background sync are not implemented yet.
+The live project's migrations are tracked in `backend/migrations/`. Cloud sync is opt-in and can be initiated manually; automatic synchronization is debounced and best-effort background refresh is registered with iOS. Sync includes design documents and associated image assets, durable deletion tombstones, and baseline-aware conflict detection with explicit device/cloud/keep-both resolution. iOS controls whether and when background refresh actually runs.
 
 Email confirmation behavior is controlled by the Supabase Auth project settings. End-to-end signed-in device testing against the hosted Data API and Storage remains a release-validation task.
 

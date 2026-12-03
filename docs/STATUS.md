@@ -77,7 +77,7 @@ Last updated: 2026-12-03
 - Schema includes profiles, designs, assets, and templates.
 - Row Level Security is enabled; owner-scoped policies protect application rows and private image storage.
 - iOS client uses Supabase Swift SDK and a publishable key; no service-role key is embedded in source.
-- Email/password authentication and manual design sync client are implemented.
+- Email/password authentication, manual sync, debounced automatic sync, and best-effort `BGAppRefreshTask` scheduling are implemented; actual background execution remains controlled by iOS.
 - Cloud sync uploads/hydrates image assets, records owner-scoped metadata in `public.assets`, and merges design records using update timestamps.
 - A synchronized deletion tombstone is persisted before its cloud design row is deleted; the tombstone remains to prevent another device from restoring the deleted design.
 - After a successful merge, cloud asset garbage collection compares metadata paths against asset filenames referenced by local and remote designs. It removes only owner-prefixed, safe filenames older than seven days and absent from the reference set. Object bytes are deleted through the Supabase Storage API, then the metadata row is deleted. The grace period protects uploads while another device is still saving its design.
@@ -267,3 +267,9 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - Split layer-row rendering, selection styling, VoiceOver actions, and context-menu actions into smaller SwiftUI view expressions to avoid the Xcode compiler type-check timeout in the iOS simulator build.
 - Preserved layer selection, visibility, move-forward/backward, duplicate, delete, and undo-compatible editor operations.
 - Simulator build verification is pending.
+
+
+## Hardware-keyboard editing shortcuts
+
+- The editor toolbar exposes Command-Z for undo, Shift-Command-Z for redo, and Command-S for save when an iPad hardware keyboard is connected.
+- Shortcuts invoke the same bounded history and save operations as the on-screen controls. Hardware-keyboard behavior still requires physical-device verification.
