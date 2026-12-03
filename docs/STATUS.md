@@ -17,7 +17,7 @@ Last updated: 2026-12-03
 
 ## Implemented
 
-- Root-cause fix: the simulator compiler repeatedly timed out type-checking the composite SwiftUI layer-row `HStack` in `WidgetEditorView.swift` (runs #150, #153, and #154). The row is now split into a dedicated `WidgetLayerRowVisual` view with separately typed icon, title, visibility control, and selection outline. This addresses the recurring expression rather than retrying the same build. Layer-count and accessibility labels now use live Swift interpolation.
+- Root-cause fix: the simulator compiler repeatedly timed out type-checking the composite SwiftUI layer-row `HStack` in `WidgetEditorView.swift` (runs #150, #153, and #154). The row is now split into a dedicated `WidgetLayerRowVisual` view with separately typed icon, title, visibility control, and selection outline. This addresses the recurring expression rather than retrying the same build. A follow-up correction changes the layer-count and accessibility labels to use live Swift interpolation.
 
 ### Undo and redo history
 - A template-clone regression test initially contained doubled Swift key-path escape characters; CI run #89 exposed the compile errors. Corrected all ten malformed key paths in commit `ea3e1ac`; the correction is queued for CI verification in run #95.
