@@ -12,7 +12,7 @@
   <path d="M61 17 H74 Q83 17 83 26 V39 M83 61 V74 Q83 83 74 83 H61" stroke="url(#violet)"/>
   <path d="M50 37 L63 50 L50 63 L37 50 Z" fill="#F4FCFF" stroke="none"/>
 </g>
-<text x="450" y="247" fill="#F4F8FF" font-family="Oxanium, sans-serif" font-size="112" font-weight="600" letter-spacing="4">WIDGET SYNTAX</text>
+<text x="450" y="247" fill="#F4F8FF" font-family="Oxanium, sans-serif" font-size="80" font-weight="600" letter-spacing="3">WIDGET SYNTAX</text>
 <path d="M454 292 H1118" stroke="#27445E" stroke-width="3"/>
 <text x="456" y="340" fill="#8CA8C4" font-family="Inter, sans-serif" font-size="22" letter-spacing="6">DESIGN / COMPOSE / PUBLISH</text>
 </svg>
