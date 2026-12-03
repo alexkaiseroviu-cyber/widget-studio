@@ -87,6 +87,23 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(WidgetPublication.defaultsKey, "widgetstudio.published-design.v1")
     }
 
+    func testAssetReferenceValidationRequiresManagedFilenameAndMatchingMetadata() {
+        let id = UUID()
+        let valid = AssetReference(id: id, fileName: id.uuidString.lowercased() + ".jpg",
+                                   mimeType: "image/jpeg", byteCount: 1024)
+        XCTAssertTrue(AssetFileStore.isValidAssetReference(valid))
+
+        XCTAssertFalse(AssetFileStore.isValidAssetReference(
+            AssetReference(id: id, fileName: "cover.jpg", mimeType: "image/jpeg", byteCount: 1024)))
+        XCTAssertFalse(AssetFileStore.isValidAssetReference(
+            AssetReference(id: id, fileName: id.uuidString.lowercased() + ".png", mimeType: "image/jpeg", byteCount: 1024)))
+        XCTAssertFalse(AssetFileStore.isValidAssetReference(
+            AssetReference(id: id, fileName: id.uuidString.lowercased() + ".jpg", mimeType: "image/jpeg", byteCount: 0)))
+        XCTAssertFalse(AssetFileStore.isValidAssetReference(
+            AssetReference(id: id, fileName: id.uuidString.lowercased() + ".jpg", mimeType: "image/jpeg",
+                           byteCount: AssetFileStore.maximumAssetBytes + 1)))
+    }
+
     func testImageCropSettingsRoundTrip() throws {
         let element = DesignElement(kind: .image,
             frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8),
