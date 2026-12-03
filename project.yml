@@ -35,6 +35,8 @@ targets:
     platform: iOS
     sources:
       - path: AppleApp/WidgetExtension
+    info:
+      path: AppleApp/WidgetExtension/Info.plist
     dependencies:
       - package: WidgetStudioCore
         product: WidgetCore
