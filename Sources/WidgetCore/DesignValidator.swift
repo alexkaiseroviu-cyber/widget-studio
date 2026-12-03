@@ -4,9 +4,11 @@ public enum DesignValidationIssue: Equatable, Sendable {
     case unsupportedSchema(Int)
     case duplicateElementID(UUID)
     case duplicateGroupID(UUID)
+    case duplicateAssetID(UUID)
     case invalidFrame(UUID)
     case frameOutsideCanvas(UUID)
     case invalidOpacity(UUID)
+    case invalidStyle(UUID)
     case missingAsset(UUID)
     case duplicateGroupMembership(UUID)
     case inconsistentGroupMembership(UUID)
@@ -30,9 +32,14 @@ public enum DesignValidator {
             if !element.style.opacity.isFinite || !(0...1).contains(element.style.opacity) {
                 issues.append(.invalidOpacity(element.id))
             }
+            if !isValid(style: element.style) { issues.append(.invalidStyle(element.id)) }
             if let assetID = element.assetID, !document.assets.contains(where: { $0.id == assetID }) {
                 issues.append(.missingAsset(element.id))
             }
+        }
+        var seenAssets = Set<UUID>()
+        for asset in document.assets where !seenAssets.insert(asset.id).inserted {
+            issues.append(.duplicateAssetID(asset.id))
         }
         var seenGroups = Set<UUID>()
         var membershipCount: [UUID: Int] = [:]
@@ -53,5 +60,36 @@ public enum DesignValidator {
             }
         }
         return issues
+    }
+
+    private static func isValid(style: ElementStyle) -> Bool {
+        guard style.borderWidth.isFinite, style.borderWidth >= 0,
+              style.cornerRadius.isFinite, style.cornerRadius >= 0,
+              style.shadowRadius.isFinite, style.shadowRadius >= 0,
+              style.shadowX.isFinite, style.shadowY.isFinite,
+              style.fontSize.isFinite, style.fontSize > 0 else { return false }
+        if let color = style.foregroundHex, !isValid(hex: color) { return false }
+        if let color = style.borderHex, !isValid(hex: color) { return false }
+        if let color = style.shadowHex, !isValid(hex: color) { return false }
+        if let fill = style.fill {
+            switch fill {
+            case .solid(let hex):
+                return isValid(hex: hex)
+            case .linearGradient(let stops, let angle):
+                guard angle.isFinite, stops.count >= 2 else { return false }
+                var previousLocation = -Double.infinity
+                for stop in stops {
+                    guard stop.location.isFinite, (0...1).contains(stop.location),
+                          stop.location >= previousLocation, isValid(hex: stop.hex) else { return false }
+                    previousLocation = stop.location
+                }
+            }
+        }
+        return true
+    }
+
+    private static func isValid(hex: String) -> Bool {
+        guard hex.count == 7, hex.first == "#" else { return false }
+        return hex.dropFirst().allSatisfy { $0.isHexDigit }
     }
 }
