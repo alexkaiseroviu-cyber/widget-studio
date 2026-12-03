@@ -19,6 +19,10 @@ targets:
       properties:
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.example.widgetstudio.refresh
+        UIBackgroundModes:
+          - fetch
     dependencies:
       - package: WidgetStudioCore
         product: WidgetCore
