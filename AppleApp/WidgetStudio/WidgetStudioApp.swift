@@ -63,13 +63,13 @@ final class DesignStore {
     }
 
     func load() {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let decoded = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return }
-        designs = decoded
         if let deletionData = UserDefaults.standard.data(forKey: deletionKey),
            let decodedDeletions = try? JSONDecoder().decode([String: Date].self, from: deletionData) {
             deletedDesigns = decodedDeletions
         }
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return }
+        designs = decoded.filter { deletedDesigns[$0.id.uuidString] == nil }
     }
 
     private func saveDeletions() {
