@@ -205,7 +205,7 @@ final class DesignStore {
 
     /// Publishes the edited design to the shared app-group container for WidgetKit.
     func publish(_ document: WidgetDesignDocument) {
-        guard let data = try? WidgetPublication.encode(document) else { return }
+        guard let data = try? WidgetPublication.encodeValidated(document) else { return }
         sharedDefaults?.set(data, forKey: WidgetPublication.defaultsKey)
         WidgetCenter.shared.reloadAllTimelines()
     }
