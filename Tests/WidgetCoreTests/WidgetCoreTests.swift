@@ -112,4 +112,22 @@ final class WidgetCoreTests: XCTestCase {
         let issues = DesignValidator.validate(.init(name: "Bad", elements: [element], groups: [group]))
         XCTAssertTrue(issues.contains(.inconsistentGroupMembership(element.id)))
     }
+    func testProgressValuesAcceptFractionsPercentagesAndClampBounds() {
+        XCTAssertEqual(WidgetElementValue.progress("0.65"), 0.65, accuracy: 0.0001)
+        XCTAssertEqual(WidgetElementValue.progress("65"), 0.65, accuracy: 0.0001)
+        XCTAssertEqual(WidgetElementValue.progress("65%"), 0.65, accuracy: 0.0001)
+        XCTAssertEqual(WidgetElementValue.progress("-10"), 0)
+        XCTAssertEqual(WidgetElementValue.progress("150"), 1)
+        XCTAssertEqual(WidgetElementValue.progress("not a number"), 0)
+    }
+
+    func testCountdownISO8601RoundTrip() throws {
+        let expected = Date(timeIntervalSince1970: 1_800_000_000)
+        let encoded = WidgetElementValue.countdownContent(for: expected)
+        let decoded = try XCTUnwrap(WidgetElementValue.countdownDate(encoded))
+        XCTAssertEqual(decoded.timeIntervalSince1970, expected.timeIntervalSince1970, accuracy: 1)
+        XCTAssertNil(WidgetElementValue.countdownDate(""))
+        XCTAssertNil(WidgetElementValue.countdownDate("not a date"))
+    }
+
 }
