@@ -319,8 +319,16 @@ final class DesignStore {
             }
             cloudMessage = "Synced \(designs.count) designs."
         } catch {
-            cloudMessage = error.localizedDescription
+            cloudMessage = "Sync failed: \(error.localizedDescription)"
         }
+    }
+
+    func retryCloudSync() async {
+        guard await cloud.hasSession() else {
+            cloudMessage = "Sign in to your cloud account before retrying sync."
+            return
+        }
+        await syncCloud()
     }
 
     func keepLocalVersion(for id: UUID) async {
@@ -431,6 +439,34 @@ struct DesignLibraryView: View {
 
     private var designList: some View {
         List {
+            if store.isCloudSyncing || store.cloudMessage != nil {
+                Section("Cloud sync") {
+                    HStack(spacing: 10) {
+                        if store.isCloudSyncing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: store.cloudMessage?.hasPrefix("Synced ") == true ? "checkmark.icloud" : "exclamationmark.icloud")
+                                .foregroundStyle(store.cloudMessage?.hasPrefix("Synced ") == true ? .green : .orange)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(store.isCloudSyncing ? "Syncing designs…" : (store.cloudMessage ?? "Cloud sync"))
+                                .font(.subheadline.weight(.medium))
+                            if !store.isCloudSyncing, let message = store.cloudMessage {
+                                Text(message).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if !store.isCloudSyncing,
+                           let message = store.cloudMessage,
+                           !message.hasPrefix("Synced "),
+                           !message.hasPrefix("Kept "),
+                           !message.hasPrefix("Both versions") {
+                            Button("Retry") { Task { await store.retryCloudSync() } }
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
+                }
+            }
             if !store.syncConflicts.isEmpty {
                 Section("Resolve sync conflicts") {
                     ForEach(store.syncConflicts) { conflict in
