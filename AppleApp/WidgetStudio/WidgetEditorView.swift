@@ -589,19 +589,11 @@ struct WidgetEditorView: View {
     }
 
     private var canvasAspect: CGFloat {
-        switch document.family {
-        case .systemSmall, .accessoryCircular: 1
-        case .systemMedium, .accessoryRectangular: 1.9
-        case .systemLarge, .systemExtraLarge: 0.95
-        case .accessoryInline: 3.2
-        }
+        CGFloat(document.family.previewAspectRatio)
     }
 
     private var canvasCornerRadius: CGFloat {
-        switch document.family {
-        case .systemSmall, .systemMedium, .systemLarge: 20
-        case .systemExtraLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular: 12
-        }
+        CGFloat(document.family.previewCornerRadius)
     }
 
     private func checkpoint() {
@@ -825,20 +817,6 @@ struct WidgetEditorView: View {
         case .date: "calendar"
         case .divider: "line.3.horizontal"
         case .chart: "chart.xyaxis.line"
-        }
-    }
-}
-
-private extension WidgetFamily {
-    var displayName: String {
-        switch self {
-        case .systemSmall: "Small"
-        case .systemMedium: "Medium"
-        case .systemLarge: "Large"
-        case .systemExtraLarge: "Extra Large"
-        case .accessoryInline: "Lock Screen Inline"
-        case .accessoryCircular: "Lock Screen Circular"
-        case .accessoryRectangular: "Lock Screen Rectangular"
         }
     }
 }
