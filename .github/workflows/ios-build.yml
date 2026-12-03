@@ -1,0 +1,53 @@
+name: Widget Studio iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'WidgetStudio-Development-Snapshot.zip'
+      - '.github/workflows/ios-build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Check out source archive
+        uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Extract project
+        run: |
+          mkdir source
+          unzip -q WidgetStudio-Development-Snapshot.zip -d source
+      - name: Publish extracted source tree
+        run: |
+          rsync -a --exclude='.git/' source/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: publish Widget Studio source tree"
+            git push
+          fi
+      - name: Run Swift package tests
+        run: swift test --package-path source
+      - name: Generate Xcode project
+        working-directory: source
+        run: xcodegen generate --spec project.yml
+      - name: Resolve Swift packages
+        working-directory: source
+        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Build iOS app and widget extension
+        working-directory: source
+        run: |
+          xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: WidgetStudio-iOS-Simulator-Build
+          path: source/DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app
+          if-no-files-found: error
