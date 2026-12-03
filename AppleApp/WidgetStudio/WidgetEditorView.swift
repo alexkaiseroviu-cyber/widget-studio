@@ -959,8 +959,10 @@ private struct WidgetCanvas: View {
                     .aspectRatio(contentMode: element.imageContentMode == .fit ? .fit : .fill)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: imageAlignment(element.imageAlignment ?? .center))
                     .clipped().opacity(element.style.opacity)
+                    .clipShape(RoundedRectangle(cornerRadius: element.style.cornerRadius))
             } else {
                 Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(foreground.opacity(0.7)).padding(8)
+                    .clipShape(RoundedRectangle(cornerRadius: element.style.cornerRadius))
             }
         case .chart:
             let values = WidgetChartData.values(from: element.content)
