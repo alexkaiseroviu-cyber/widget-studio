@@ -7,8 +7,7 @@ import WidgetCore
 struct WidgetEditorView: View {
     @State private var document: WidgetDesignDocument
     @State private var selectedID: UUID?
-    @State private var undoStack: [WidgetDesignDocument] = []
-    @State private var redoStack: [WidgetDesignDocument] = []
+    @State private var history = DesignHistory()
     @State private var showingLayers = true
     @State private var showingInspector = true
     @State private var selectedPhoto: PhotosPickerItem?
@@ -42,8 +41,8 @@ struct WidgetEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(undoStack.isEmpty)
-                Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(redoStack.isEmpty)
+                Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!history.canUndo)
+                Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!history.canRedo)
                 Button { commitAndSave() } label: { Image(systemName: "square.and.arrow.down") }
             }
         }
@@ -546,21 +545,19 @@ struct WidgetEditorView: View {
     }
 
     private func checkpoint() {
-        guard undoStack.last != document else { return }
-        undoStack.append(document)
-        if undoStack.count > 60 { undoStack.removeFirst() }
-        redoStack.removeAll()
+        history.checkpoint(document)
     }
 
     private func undo() {
-        guard let previous = undoStack.popLast() else { return }
-        redoStack.append(document); document = previous
+        guard let previous = history.undo(current: document) else { return }
+        document = previous
         if !document.elements.contains(where: { $0.id == selectedID }) { selectedID = nil }
     }
 
     private func redo() {
-        guard let next = redoStack.popLast() else { return }
-        undoStack.append(document); document = next
+        guard let next = history.redo(current: document) else { return }
+        document = next
+        if !document.elements.contains(where: { $0.id == selectedID }) { selectedID = nil }
     }
 
     private func saveSelectedStyle() {
