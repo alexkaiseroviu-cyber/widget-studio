@@ -244,4 +244,47 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertNil(WidgetElementValue.countdownDate("not a date"))
     }
 
+    func testSyncConflictResolverDetectsLocalOnlyChange() {
+        let baseline = WidgetDesignDocument(name: "Baseline")
+        var local = baseline
+        local.name = "Local edit"
+        local.updatedAt = baseline.updatedAt.addingTimeInterval(10)
+        var remote = baseline
+        remote.updatedAt = baseline.updatedAt.addingTimeInterval(5)
+        XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: baseline, local: local, remote: remote), .useLocal)
+    }
+
+    func testSyncConflictResolverDetectsRemoteOnlyChange() {
+        let baseline = WidgetDesignDocument(name: "Baseline")
+        var remote = baseline
+        remote.name = "Cloud edit"
+        remote.updatedAt = baseline.updatedAt.addingTimeInterval(10)
+        XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: baseline, local: baseline, remote: remote), .useRemote)
+    }
+
+    func testSyncConflictResolverPreservesConcurrentDifferentEdits() {
+        let baseline = WidgetDesignDocument(name: "Baseline")
+        var local = baseline
+        local.name = "Device edit"
+        var remote = baseline
+        remote.name = "Cloud edit"
+        XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: baseline, local: local, remote: remote), .conflict)
+    }
+
+    func testSyncConflictResolverRecognizesIdenticalConcurrentEdits() {
+        let baseline = WidgetDesignDocument(name: "Baseline")
+        var local = baseline
+        local.name = "Same edit"
+        local.updatedAt = baseline.updatedAt.addingTimeInterval(5)
+        var remote = local
+        remote.updatedAt = baseline.updatedAt.addingTimeInterval(10)
+        XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: baseline, local: local, remote: remote), .identicalChanges)
+    }
+
+    func testSyncConflictResolverRecognizesNoChangesAndFirstSync() {
+        let baseline = WidgetDesignDocument(name: "Baseline")
+        XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: baseline, local: baseline, remote: baseline), .unchanged)
+        XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: nil, local: baseline, remote: baseline), .firstSyncPreferNewest)
+    }
+
 }
