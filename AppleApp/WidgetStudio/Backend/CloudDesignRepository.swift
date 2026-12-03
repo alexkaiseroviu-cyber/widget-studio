@@ -71,14 +71,23 @@ struct CloudDesignRepository {
     /// Removes only old, owner-scoped metadata records whose paths are not
     /// referenced by any design known to this synchronization pass.
     /// Objects are removed through the Storage API, never direct SQL.
-    func collectUnusedAssets(referencedPaths: Set<String>, olderThan cutoff: Date) async throws -> Int {
+    func collectUnusedAssets(referencedFileNames: Set<String>, olderThan cutoff: Date) async throws -> Int {
+        let userID = try await currentUserID()
+        let ownerPrefix = "\(userID.uuidString)/"
+        let referencedPaths = Set(referencedFileNames
+            .filter { AssetFileStore.isSafeFileName($0) }
+            .map { ownerPrefix + $0 })
         let records: [CloudAssetRecord] = try await client.from("assets")
             .select()
             .order("created_at", ascending: true)
             .execute()
             .value
         var removedCount = 0
-        for record in records where record.createdAt < cutoff && !referencedPaths.contains(record.storagePath) {
+        for record in records where record.createdAt < cutoff
+            && record.storagePath.hasPrefix(ownerPrefix)
+            && !referencedPaths.contains(record.storagePath) {
+            let fileName = String(record.storagePath.dropFirst(ownerPrefix.count))
+            guard AssetFileStore.isSafeFileName(fileName) else { continue }
             try await client.storage.from("widget-assets").remove(paths: [record.storagePath])
             try await client.from("assets")
                 .delete()
