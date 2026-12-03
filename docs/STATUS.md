@@ -245,3 +245,11 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 ## Development rule
 
 Only mark a feature as verified after the relevant CI build or runtime test has completed successfully. Keep simulator build status separate from device signing and distribution status.
+
+## Image asset import and integrity hardening
+
+- Photo import now normalizes image orientation and downsamples source images to a maximum 2048-pixel edge before JPEG compression, reducing memory pressure and avoiding false rejections of high-resolution camera photos that remain oversized after quality-only compression.
+- Asset references are now validated against the managed UUID filename format, supported extension/MIME-type pairing, and the 10 MB byte-count limit before the app or WidgetKit extension loads an image.
+- Asset store read, URL, and remove operations reject malformed asset metadata instead of trusting a path-safe filename alone.
+- Regression tests cover valid and malformed metadata plus import/read/remove file lifecycle.
+- The editor and WidgetKit renderer continue to use the same image fill/fit and nine-position alignment settings. CI verification of this hardening is pending; physical-device rendering and memory behavior remain untested.
