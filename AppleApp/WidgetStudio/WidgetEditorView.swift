@@ -408,15 +408,15 @@ struct WidgetEditorView: View {
     private var backgroundInspector: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            Picker("Background fill", selection: backgroundGradientModeBinding) {
-                Text("Solid").tag(false)
-                Text("Gradient").tag(true)
+            // Use two flexible buttons instead of a segmented Picker. SwiftUI's
+            // segmented control can retain an intrinsic width larger than the
+            // editor viewport (especially with accessibility text sizing).
+            HStack(spacing: 8) {
+                backgroundModeButton("Solid", isGradient: false)
+                backgroundModeButton("Gradient", isGradient: true)
             }
-            .pickerStyle(.segmented)
-            // Constrain the segmented control to the available viewport width,
-            // including when Dynamic Type increases its intrinsic label size.
             .frame(maxWidth: .infinity)
-            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
                 HStack(alignment: .center, spacing: 16) {
@@ -450,6 +450,22 @@ struct WidgetEditorView: View {
         // segmented picker's intrinsic width. Pin it to the viewport first.
         .padding(.horizontal, 18)
         .containerRelativeFrame(.horizontal)
+    }
+
+    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
+        let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
+        return Button {
+            backgroundGradientModeBinding.wrappedValue = isGradient
+        } label: {
+            Text(title)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .tint(isSelected ? .accentColor : .secondary)
+        .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var backgroundGradientModeBinding: Binding<Bool> {
