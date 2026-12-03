@@ -438,4 +438,73 @@ final class WidgetCoreTests: XCTestCase {
         }
     }
 
+
+    func testDesignHistoryUndoRedoRestoresSnapshots() {
+        let original = WidgetDesignDocument(name: "Original")
+        var edited = original
+        edited.name = "Edited"
+        var history = DesignHistory()
+
+        history.checkpoint(original)
+        XCTAssertTrue(history.canUndo)
+        XCTAssertFalse(history.canRedo)
+        XCTAssertEqual(history.undo(current: edited), original)
+        XCTAssertTrue(history.canRedo)
+        XCTAssertEqual(history.redo(current: original), edited)
+        XCTAssertTrue(history.canUndo)
+        XCTAssertFalse(history.canRedo)
+    }
+
+    func testDesignHistoryNewEditAfterUndoClearsRedoBranch() {
+        let original = WidgetDesignDocument(name: "Original")
+        var firstEdit = original
+        firstEdit.name = "First edit"
+        var secondEdit = original
+        secondEdit.name = "New branch"
+        var history = DesignHistory()
+
+        history.checkpoint(original)
+        XCTAssertEqual(history.undo(current: firstEdit), original)
+        history.checkpoint(secondEdit)
+        XCTAssertFalse(history.canRedo)
+        XCTAssertNil(history.redo(current: secondEdit))
+    }
+
+    func testDesignHistoryIgnoresDuplicateCheckpointAndEnforcesLimit() {
+        var history = DesignHistory(limit: 2)
+        let first = WidgetDesignDocument(name: "First")
+        var second = first
+        second.name = "Second"
+        var third = first
+        third.name = "Third"
+
+        history.checkpoint(first)
+        history.checkpoint(first)
+        XCTAssertEqual(history.undoStack.count, 1)
+        history.checkpoint(second)
+        history.checkpoint(third)
+        XCTAssertEqual(history.undoStack.count, 2)
+        XCTAssertEqual(history.undo(current: WidgetDesignDocument(name: "Current"))?.name, "Third")
+        XCTAssertEqual(history.undo(current: third)?.name, "Second")
+        XCTAssertNil(history.undo(current: second))
+    }
+
+    func testDesignHistorySnapshotsDoNotShareMutableDocumentState() {
+        let original = WidgetDesignDocument(name: "Original",
+            elements: [DesignElement(kind: .text,
+                frame: .init(x: 0, y: 0, width: 0.5, height: 0.5), content: "Before")])
+        var edited = original
+        edited.elements[0].content = "After"
+        var history = DesignHistory()
+
+        history.checkpoint(original)
+        XCTAssertEqual(history.undo(current: edited)?.elements.first?.content, "Before")
+        XCTAssertEqual(edited.elements.first?.content, "After")
+    }
+
+    func testDesignHistoryClampsNonPositiveLimitToOne() {
+        let history = DesignHistory(limit: 0)
+        XCTAssertEqual(history.limit, 1)
+    }
+
 }
