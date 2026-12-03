@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Widget Forge</title>
+  <desc id="desc">A precision-drawn geometric W mark in platinum and electric blue, paired with the Widget Forge wordmark.</desc>
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F4F6FA"/>
+      <stop offset=".48" stop-color="#B9C5D8"/>
+      <stop offset="1" stop-color="#7588B5"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9AB6FF"/>
+      <stop offset="1" stop-color="#5879F5"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#202A3B"/>
+      <stop offset="1" stop-color="#0B101A"/>
+    </linearGradient>
+  </defs>
+  <rect x="28" y="28" width="304" height="304" rx="76" fill="url(#tile)" stroke="#39465D" stroke-width="2"/>
+  <path d="M88 116 L132 244 L180 166 L228 244 L272 116" fill="none" stroke="url(#metal)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M115 116 L145 205 L180 148" fill="none" stroke="url(#accent)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M180 148 L215 205 L245 116" fill="none" stroke="url(#accent)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="390" y="183" fill="#F1F4FA" font-family="Avenir Next, Inter, Helvetica, Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="5">WIDGET</text>
+  <text x="390" y="278" fill="#9FB4E8" font-family="Avenir Next, Inter, Helvetica, Arial, sans-serif" font-size="82" font-weight="500" letter-spacing="15">FORGE</text>
+  <path d="M394 307 H1008" stroke="#52627F" stroke-width="2"/>
+  <text x="394" y="344" fill="#AAB5C9" font-family="Inter, Helvetica, Arial, sans-serif" font-size="19" letter-spacing="5">DESIGN  /  BUILD  /  PUBLISH</text>
+</svg>
