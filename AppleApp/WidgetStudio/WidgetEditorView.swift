@@ -854,8 +854,9 @@ private struct WidgetCanvas: View {
     private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
         let isSelected = selectedID == element.id
         return elementView(element)
-            .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
             .frame(width: canvasSize.width * element.frame.width, height: canvasSize.height * element.frame.height)
+            .clipped()
+            .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
             .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2), y: canvasSize.height * (element.frame.y + element.frame.height / 2))
             .overlay {
                 if isSelected {
@@ -1015,7 +1016,7 @@ private struct WidgetCanvas: View {
                 return AnyShapeStyle(LinearGradient(stops: stops.map { .init(color: Color(hex: $0.hex), location: $0.location) }, startPoint: gradientPoint(angle, start: true), endPoint: gradientPoint(angle, start: false)))
             }
         }
-        return AnyShapeStyle(Color(hex: style.foregroundHex ?? "#4C6FFF").opacity(style.opacity))
+        return AnyShapeStyle(Color(hex: style.foregroundHex ?? "#FFFFFF").opacity(style.opacity))
     }
 
     private func gradientPoint(_ degrees: Double, start: Bool) -> UnitPoint {
