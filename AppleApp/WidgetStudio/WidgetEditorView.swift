@@ -41,9 +41,17 @@ struct WidgetEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }.disabled(!history.canUndo)
-                Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!history.canRedo)
+                Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .accessibilityLabel("Undo")
+                    .accessibilityHint("Reverts the most recent editing action")
+                    .disabled(!history.canUndo)
+                Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                    .accessibilityLabel("Redo")
+                    .accessibilityHint("Restores the action most recently undone")
+                    .disabled(!history.canRedo)
                 Button { commitAndSave() } label: { Image(systemName: "square.and.arrow.down") }
+                    .accessibilityLabel("Save design")
+                    .accessibilityHint("Saves the current widget design")
             }
         }
         .onChange(of: selectedPhoto) { _, item in
@@ -100,7 +108,11 @@ struct WidgetEditorView: View {
                 }
                 .buttonStyle(.bordered)
                 Button { showingLayers.toggle() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
+                    .accessibilityValue(showingLayers ? "Shown" : "Hidden")
+                    .accessibilityHint("Shows or hides the layer list")
                 Button { showingInspector.toggle() } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
+                    .accessibilityValue(showingInspector ? "Shown" : "Hidden")
+                    .accessibilityHint("Shows or hides editing controls for the selected layer")
             }
             .buttonStyle(.bordered)
             .padding(.horizontal)
@@ -121,12 +133,19 @@ struct WidgetEditorView: View {
                             Image(systemName: icon(for: element.kind)).foregroundStyle(selectedID == element.id ? .cyan : .secondary)
                             Text(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content).lineLimit(1).frame(maxWidth: 100)
                             Button { toggleVisibility(element.id) } label: { Image(systemName: element.isVisible ? "eye" : "eye.slash") }
+                                .accessibilityLabel(element.isVisible ? "Hide layer" : "Show layer")
+                                .accessibilityHint("Changes whether this layer appears in the widget")
                                 .buttonStyle(.plain).foregroundStyle(.secondary)
                         }
                         .font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
                         .background(selectedID == element.id ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(selectedID == element.id ? Color.cyan.opacity(0.7) : .clear, lineWidth: 1))
                         .onTapGesture { selectedID = element.id }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Layer: \(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
+                        .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { selectedID = element.id }
                         .contextMenu {
                             Button("Move Forward", systemImage: "square.stack.3d.up") { moveLayer(element.id, direction: 1) }
                             Button("Move Backward", systemImage: "square.stack.3d.down") { moveLayer(element.id, direction: -1) }
