@@ -8,6 +8,7 @@ on:
       - 'Package.swift'
       - 'project.yml'
       - '.github/workflows/ios-build.yml'
+      - 'docs/STATUS.md'
 
 permissions:
   contents: read
