@@ -42,4 +42,3 @@ targets:
         SWIFT_VERSION: 6.0
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: AppleApp/WidgetExtension/Resources/WidgetStudioWidget.entitlements
-        CODE_SIGN_ENTITLEMENTS: AppleApp/WidgetExtension/Resources/WidgetStudioWidget.entitlements
