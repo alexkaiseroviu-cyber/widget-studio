@@ -541,4 +541,25 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertNil(history.activeGroup)
     }
 
+    func testWidgetPublicationValidatedRoundTrip() throws {
+        let document = WidgetDesignDocument(name: "Published")
+        let data = try WidgetPublication.encodeValidated(document)
+        XCTAssertEqual(try WidgetPublication.decodeValidated(data), document)
+    }
+
+    func testWidgetPublicationRejectsInvalidDocumentBeforeEncoding() {
+        let element = DesignElement(kind: .text,
+            frame: .init(x: 0.8, y: 0.1, width: 0.4, height: 0.2))
+        let document = WidgetDesignDocument(name: "Invalid", elements: [element])
+        XCTAssertThrowsError(try WidgetPublication.encodeValidated(document))
+    }
+
+    func testWidgetPublicationRejectsInvalidDocumentWhenDecoding() throws {
+        let element = DesignElement(kind: .text,
+            frame: .init(x: 0.8, y: 0.1, width: 0.4, height: 0.2))
+        let invalid = WidgetDesignDocument(name: "Invalid", elements: [element])
+        let data = try WidgetPublication.encode(invalid)
+        XCTAssertThrowsError(try WidgetPublication.decodeValidated(data))
+    }
+
 }
