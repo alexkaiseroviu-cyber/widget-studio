@@ -436,6 +436,9 @@ struct WidgetEditorView: View {
                 ColorPicker("Background", selection: backgroundColorBinding)
             }
         }
+        // The vertical ScrollView can otherwise size this inspector to the
+        // segmented picker's intrinsic width. Pin it to the viewport first.
+        .containerRelativeFrame(.horizontal)
         .padding(.horizontal, 18)
     }
 
