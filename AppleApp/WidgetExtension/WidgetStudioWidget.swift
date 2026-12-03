@@ -78,9 +78,10 @@ private struct WidgetStudioWidgetView: View {
                 background(for: document.background)
                 ForEach(document.elements.filter(\.isVisible)) { element in
                     elementView(element)
-                        .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
                         .frame(width: max(1, proxy.size.width * element.frame.width),
                                height: max(1, proxy.size.height * element.frame.height))
+                        .clipped()
+                        .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
                         .position(x: proxy.size.width * (element.frame.x + element.frame.width / 2),
                                   y: proxy.size.height * (element.frame.y + element.frame.height / 2))
                 }
