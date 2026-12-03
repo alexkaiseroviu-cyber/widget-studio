@@ -91,6 +91,7 @@ final class DesignStore {
             .map { AssetFileStore(rootURL: $0.appendingPathComponent("WidgetAssets", isDirectory: true)) }
     }
     var cloudMessage: String?
+    var publicationMessage: String?
     var isCloudSyncing = false
     private var automaticSyncTask: Task<Void, Never>?
     private var pendingAutomaticSync = false
@@ -205,9 +206,17 @@ final class DesignStore {
 
     /// Publishes the edited design to the shared app-group container for WidgetKit.
     func publish(_ document: WidgetDesignDocument) {
-        guard let data = try? WidgetPublication.encodeValidated(document) else { return }
-        sharedDefaults?.set(data, forKey: WidgetPublication.defaultsKey)
+        guard let sharedDefaults else {
+            publicationMessage = "Widget sharing storage is unavailable. The design was saved locally but not published."
+            return
+        }
+        guard let data = try? WidgetPublication.encodeValidated(document) else {
+            publicationMessage = "This design failed integrity checks. The previously published widget was left unchanged."
+            return
+        }
+        sharedDefaults.set(data, forKey: WidgetPublication.defaultsKey)
         WidgetCenter.shared.reloadAllTimelines()
+        publicationMessage = "Latest design published to WidgetKit."
     }
 
     func delete(_ offsets: IndexSet) {
@@ -500,6 +509,14 @@ struct DesignLibraryView: View {
 
     private var designList: some View {
         List {
+            if let publicationMessage = store.publicationMessage {
+                Section("Widget publication") {
+                    Label(publicationMessage,
+                          systemImage: publicationMessage.hasPrefix("Latest design") ? "checkmark.circle" : "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(publicationMessage.hasPrefix("Latest design") ? .green : .orange)
+                }
+            }
             if store.isCloudSyncing || store.cloudMessage != nil {
                 Section("Cloud sync") {
                     HStack(spacing: 10) {
