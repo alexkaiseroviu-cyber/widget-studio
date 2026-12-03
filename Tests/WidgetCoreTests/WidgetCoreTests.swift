@@ -196,6 +196,16 @@ final class WidgetCoreTests: XCTestCase {
         let issues = DesignValidator.validate(.init(name: "Bad", elements: [element], groups: [group]))
         XCTAssertTrue(issues.contains(.inconsistentGroupMembership(element.id)))
     }
+    func testChartDataEncodesParsesAndLimitsValues() {
+        let content = WidgetChartData.encode(type: .bar, valuesText: "12, 18.5, -4, 1e9, invalid, 7")
+        XCTAssertEqual(WidgetChartData.type(from: content), .bar)
+        XCTAssertEqual(WidgetChartData.values(from: content), [12, 18.5, 0, 1_000_000, 7])
+        XCTAssertEqual(WidgetChartData.values(from: "line|1,2,3").count, 3)
+        let longSeries = (1...40).map(String.init).joined(separator: ",")
+        let limited = WidgetChartData.encode(type: .line, valuesText: longSeries)
+        XCTAssertEqual(WidgetChartData.values(from: limited).count, WidgetChartData.maximumPointCount)
+    }
+
     func testProgressValuesAcceptFractionsPercentagesAndClampBounds() {
         XCTAssertEqual(WidgetElementValue.progress("0.65"), 0.65, accuracy: 0.0001)
         XCTAssertEqual(WidgetElementValue.progress("65"), 0.65, accuracy: 0.0001)
