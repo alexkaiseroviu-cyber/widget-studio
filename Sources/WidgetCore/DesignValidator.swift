@@ -9,6 +9,8 @@ public enum DesignValidationIssue: Equatable, Sendable {
     case frameOutsideCanvas(UUID)
     case invalidOpacity(UUID)
     case invalidStyle(UUID)
+    case invalidBackground
+    case invalidSavedStyle(UUID)
     case missingAsset(UUID)
     case duplicateGroupMembership(UUID)
     case inconsistentGroupMembership(UUID)
@@ -18,6 +20,10 @@ public enum DesignValidator {
     public static func validate(_ document: WidgetDesignDocument) -> [DesignValidationIssue] {
         var issues: [DesignValidationIssue] = []
         if document.schemaVersion != 1 { issues.append(.unsupportedSchema(document.schemaVersion)) }
+        if !isValid(fill: document.background) { issues.append(.invalidBackground) }
+        for preset in document.savedStyles where !isValid(style: preset.style) {
+            issues.append(.invalidSavedStyle(preset.id))
+        }
         let elementIDs = document.elements.map(\.id)
         let elementSet = Set(elementIDs)
         var seenElements = Set<UUID>()
@@ -71,21 +77,24 @@ public enum DesignValidator {
         if let color = style.foregroundHex, !isValid(hex: color) { return false }
         if let color = style.borderHex, !isValid(hex: color) { return false }
         if let color = style.shadowHex, !isValid(hex: color) { return false }
-        if let fill = style.fill {
-            switch fill {
-            case .solid(let hex):
-                return isValid(hex: hex)
-            case .linearGradient(let stops, let angle):
-                guard angle.isFinite, stops.count >= 2 else { return false }
-                var previousLocation = -Double.infinity
-                for stop in stops {
-                    guard stop.location.isFinite, (0...1).contains(stop.location),
-                          stop.location >= previousLocation, isValid(hex: stop.hex) else { return false }
-                    previousLocation = stop.location
-                }
-            }
-        }
+        if let fill = style.fill, !isValid(fill: fill) { return false }
         return true
+    }
+
+    private static func isValid(fill: FillStyle) -> Bool {
+        switch fill {
+        case .solid(let hex):
+            return isValid(hex: hex)
+        case .linearGradient(let stops, let angle):
+            guard angle.isFinite, stops.count >= 2 else { return false }
+            var previousLocation = -Double.infinity
+            for stop in stops {
+                guard stop.location.isFinite, (0...1).contains(stop.location),
+                      stop.location >= previousLocation, isValid(hex: stop.hex) else { return false }
+                previousLocation = stop.location
+            }
+            return true
+        }
     }
 
     private static func isValid(hex: String) -> Bool {
