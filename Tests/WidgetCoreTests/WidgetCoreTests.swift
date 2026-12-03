@@ -155,10 +155,15 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertThrowsError(try store.remove(mismatchedIDReference))
         XCTAssertEqual(try store.data(for: asset), source)
 
+        var invalidByteCount = asset
+        invalidByteCount.byteCount = 0
+        XCTAssertFalse(AssetFileStore.isValidAssetReference(invalidByteCount))
+        XCTAssertThrowsError(try store.remove(invalidByteCount))
+        XCTAssertEqual(try store.data(for: asset), source)
+
         var mismatchedSize = asset
         mismatchedSize.byteCount += 1
-        XCTAssertFalse(AssetFileStore.isValidAssetReference(mismatchedSize))
-        XCTAssertThrowsError(try store.remove(mismatchedSize))
+        XCTAssertThrowsError(try store.data(for: mismatchedSize))
         XCTAssertEqual(try store.data(for: asset), source)
     }
 

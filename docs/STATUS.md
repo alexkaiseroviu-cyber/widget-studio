@@ -285,5 +285,5 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - Background refresh now receives an explicit Boolean result from the sync operation. Missing authentication, an already-running sync, cancellation, and network/processing errors are not reported to iOS as successful refreshes; only a completed sync returns success.
 - Asset references must have a managed UUID filename whose UUID matches the reference ID, a supported extension/MIME-type pairing, and a valid declared byte count.
 - Local asset removal now applies the same strict validation as reads and URL resolution. Cloud upload/download validate metadata and payload sizes before constructing storage paths or accepting bytes. Cloud garbage collection only deletes owner-scoped records whose stored metadata matches a valid managed asset reference.
-- Added regression coverage ensuring malformed references cannot delete unrelated files or a valid asset through a mismatched ID or byte count.
+- Added regression coverage ensuring malformed references cannot delete unrelated files or a valid asset through a mismatched ID or invalid byte-count metadata.
 - Simulator CI verification is pending; signed-in cloud behavior and iOS background scheduling still require device/runtime testing.
