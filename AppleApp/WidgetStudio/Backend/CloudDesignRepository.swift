@@ -46,7 +46,7 @@ struct CloudDesignRepository {
         let userID = try await currentUserID()
         let path = "\(userID.uuidString)/\(asset.fileName)"
         try await client.storage.from("widget-assets").upload(
-            path: path,
+            path,
             data: data,
             options: FileOptions(contentType: asset.mimeType, upsert: true)
         )
