@@ -102,6 +102,9 @@ public struct ElementStyle: Codable, Hashable, Sendable {
     public var fontWeight: String
     public var fontDesign: String
 
+    /// Font size shared by the editor preview and WidgetKit renderer.
+    public var resolvedFontSize: Double { min(max(fontSize, 8), 48) }
+
     public init(fill: FillStyle? = nil, foregroundHex: String? = "#FFFFFF", borderHex: String? = nil,
                 borderWidth: Double = 0, cornerRadius: Double = 0, opacity: Double = 1,
                 shadowHex: String? = nil, shadowRadius: Double = 0, shadowX: Double = 0,
