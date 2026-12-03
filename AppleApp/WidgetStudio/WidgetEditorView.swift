@@ -58,15 +58,17 @@ struct WidgetEditorView: View {
     }
 
     private var editorToolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let importingPhoto = isImportingPhoto
+        let photoButtonTitle = selectedIndex.map { document.elements[$0].kind == .image } == true ? "Replace Image" : "Image"
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { addText() } label: { Label("Text", systemImage: "textformat") }
                 Button { addShape() } label: { Label("Shape", systemImage: "square") }
                 Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
-                    if isImportingPhoto { ProgressView() }
-                    else { Label(selectedIndex.map { document.elements[$0].kind == .image } == true ? "Replace Image" : "Image", systemImage: "photo.badge.plus") }
-                }.disabled(isImportingPhoto)
+                    if importingPhoto { ProgressView() }
+                    else { Label(photoButtonTitle, systemImage: "photo.badge.plus") }
+                }.disabled(importingPhoto)
                 Divider().frame(height: 24)
                 Button { showingLayers.toggle() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
                 Button { showingInspector.toggle() } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
