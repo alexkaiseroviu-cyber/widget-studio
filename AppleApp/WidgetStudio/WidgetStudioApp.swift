@@ -16,6 +16,7 @@ struct WidgetStudioApp: App {
     }
 }
 
+@MainActor
 @Observable
 final class DesignStore {
     var designs: [WidgetDesignDocument] = []
