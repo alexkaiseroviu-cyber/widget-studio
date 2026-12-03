@@ -1,4 +1,4 @@
-# Widget Studio
+# Widget Syntax — iOS Widget Designer
 
 Native SwiftUI iOS/iPadOS widget designer with a shared declarative design model for the editor and WidgetKit extension.
 
@@ -33,7 +33,7 @@ The GitHub Actions workflow at `.github/workflows/ios-build.yml` runs package te
 
 ## WidgetKit publication
 
-The app and extension share the App Group identifier `group.com.example.widgetstudio`. Saving a design writes its Codable document to the shared defaults store and requests a WidgetKit timeline reload. Add the Widget Studio widget to the Home Screen or Lock Screen after installing the signed app.
+The app and extension share the App Group identifier `group.com.example.widgetstudio`. Saving a design writes its Codable document to the shared defaults store and requests a WidgetKit timeline reload. Add the Widget Syntax widget to the Home Screen or Lock Screen after installing the signed app.
 
 The App Group identifier and bundle identifiers in `project.yml` and both entitlement files are development placeholders. Before device distribution, replace them with identifiers registered to the app owner's Apple Developer team, enable the same App Group for both App IDs, and configure matching provisioning profiles.
 
