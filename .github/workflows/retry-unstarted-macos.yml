@@ -1,0 +1,39 @@
+name: Retry unstarted macOS builds
+
+on:
+  workflow_run:
+    workflows: ["Widget Studio iOS Build"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retry only if GitHub never assigned a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          unstarted_jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '[.jobs[] | select(
+              (.conclusion == "cancelled" or .conclusion == "failure") and
+              ((.steps // []) | length) == 0 and
+              ((.runner_id // 0) == 0)
+            )] | length')"
+
+          if [ "$unstarted_jobs" -gt 0 ]; then
+            echo "Detected $unstarted_jobs job(s) that failed before runner assignment. Retrying failed jobs."
+            gh run rerun "$RUN_ID" --failed --repo "$GH_REPO"
+          else
+            echo "A runner started or the failure occurred in a workflow step. No automatic retry."
+          fi
