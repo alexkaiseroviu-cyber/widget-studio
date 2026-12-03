@@ -41,6 +41,16 @@ Last updated: 2026-12-03
 - Photo import normalizes images to JPEG and compresses them below the 10 MB asset limit.
 - Replacing a selected image preserves its layer identity and frame.
 
+### Local asset lifecycle
+- Added a conservative local asset garbage collector for the shared App Group `WidgetAssets` directory.
+- The collector builds its reference set from every successfully decoded persisted design and the document currently published to WidgetKit. If the persisted design cache or published document cannot be decoded, cleanup aborts.
+- Only direct-child regular files with UUID-based names and supported image extensions (`jpg`, `png`, `heic`, `webp`) are eligible. Hidden files, directories, symlinks, unsafe names, and unrelated files are ignored.
+- Referenced files are always retained. Unreferenced files must be older than seven days before selection.
+- Cleanup is suspended while the editor is active, protecting in-memory undo/redo snapshots and image imports. It runs after a successful library load/save and when the editor closes.
+- The selection policy has unit coverage for referenced files, recent orphans, old orphans, unsafe/unmanaged filenames, and fail-closed reference handling.
+- File deletion is constrained to the resolved asset directory; enumeration or deletion errors stop the cleanup pass. This is a best-effort local storage optimization, not a required part of saving or cloud sync.
+- Simulator CI validates compilation and policy tests. Shared App Group behavior and real device file cleanup remain untested because signing/device setup is deferred.
+
 ### WidgetKit extension
 - Document-driven rendering from the App Group shared container.
 - Battery elements render the last-known device battery percentage shared by the app, with a clear prompt when no reading is available.
