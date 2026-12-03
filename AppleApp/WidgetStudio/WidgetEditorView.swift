@@ -47,6 +47,10 @@ struct WidgetEditorView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            // Constrain the scroll view itself to the GeometryReader viewport.
+            // Its horizontal-toolbar child can otherwise inflate the scroll view's
+            // measured width beyond the app bounds even when the content stack is fixed.
+            .frame(width: viewport.size.width, alignment: .leading)
             .accessibilityIdentifier("editor-content-scroll")
         }
         .navigationTitle(document.name)
