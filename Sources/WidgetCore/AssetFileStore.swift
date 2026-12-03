@@ -35,7 +35,7 @@ public struct AssetFileStore: Sendable {
     }
 
     public func data(for asset: AssetReference) throws -> Data {
-        guard Self.isSafeFileName(asset.fileName) else { throw AssetFileStoreError.invalidFileName }
+        guard Self.isValidAssetReference(asset) else { throw AssetFileStoreError.invalidFileName }
         let data = try Data(contentsOf: rootURL.appendingPathComponent(asset.fileName, isDirectory: false))
         guard data.count == asset.byteCount, data.count <= Self.maximumAssetBytes else {
             throw AssetFileStoreError.fileTooLarge(data.count)
@@ -101,6 +101,24 @@ public struct AssetFileStore: Sendable {
         let url = URL(fileURLWithPath: value)
         guard ["jpg", "png", "heic", "webp"].contains(url.pathExtension.lowercased()) else { return false }
         return UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil
+    }
+
+    /// Confirms that an asset reference uses this store's generated filename format
+    /// and that its MIME type and declared byte count agree with the file extension.
+    public static func isValidAssetReference(_ asset: AssetReference) -> Bool {
+        guard isManagedAssetFileName(asset.fileName),
+              asset.byteCount > 0,
+              asset.byteCount <= maximumAssetBytes else { return false }
+
+        let expectedMIMEType: String
+        switch URL(fileURLWithPath: asset.fileName).pathExtension.lowercased() {
+        case "jpg": expectedMIMEType = "image/jpeg"
+        case "png": expectedMIMEType = "image/png"
+        case "heic": expectedMIMEType = "image/heic"
+        case "webp": expectedMIMEType = "image/webp"
+        default: return false
+        }
+        return asset.mimeType.lowercased() == expectedMIMEType
     }
 
     public static func isSafeFileName(_ value: String) -> Bool {
