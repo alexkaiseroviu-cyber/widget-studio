@@ -84,9 +84,14 @@ private struct WidgetStudioWidgetView: View {
         switch fill {
         case .solid(let hex): Color(hex: hex)
         case .linearGradient(let stops, let angle):
-            let colors = stops.sorted { $0.location < $1.location }.map { Color(hex: $0.hex) }
-            LinearGradient(colors: colors.isEmpty ? [Color(hex: "#111318")] : colors,
-                           startPoint: gradientStart(angle), endPoint: gradientEnd(angle))
+            let gradientStops = stops.sorted { $0.location < $1.location }.map {
+                Gradient.Stop(color: Color(hex: $0.hex), location: $0.location)
+            }
+            LinearGradient(stops: gradientStops.isEmpty
+                ? [Gradient.Stop(color: Color(hex: "#111318"), location: 0),
+                   Gradient.Stop(color: Color(hex: "#111318"), location: 1)]
+                : gradientStops,
+                startPoint: gradientStart(angle), endPoint: gradientEnd(angle))
         }
     }
 
@@ -94,8 +99,14 @@ private struct WidgetStudioWidgetView: View {
         switch fill {
         case .solid(let hex): return AnyShapeStyle(Color(hex: hex))
         case .linearGradient(let stops, let angle):
-            let colors = stops.sorted { $0.location < $1.location }.map { Color(hex: $0.hex) }
-            return AnyShapeStyle(LinearGradient(colors: colors.isEmpty ? [Color(hex: "#111318")] : colors,
+            let gradientStops = stops.sorted { $0.location < $1.location }.map {
+                Gradient.Stop(color: Color(hex: $0.hex), location: $0.location)
+            }
+            let safeStops = gradientStops.isEmpty
+                ? [Gradient.Stop(color: Color(hex: "#111318"), location: 0),
+                   Gradient.Stop(color: Color(hex: "#111318"), location: 1)]
+                : gradientStops
+            return AnyShapeStyle(LinearGradient(stops: safeStops,
                 startPoint: gradientStart(angle), endPoint: gradientEnd(angle)))
         }
     }
