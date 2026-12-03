@@ -168,7 +168,10 @@ struct WidgetEditorView: View {
                     ColorPicker("End", selection: shapeGradientStopBinding(for: index, stop: 1))
                     HStack {
                         Text("Angle").font(.caption)
-                        Slider(value: shapeGradientAngleBinding(for: index), in: 0...360, step: 15)
+                        Slider(value: shapeGradientAngleBinding(for: index), in: 0...360, step: 15, onEditingChanged: { editing in
+                            if editing { history.beginGrouping("shape-gradient-angle", current: document) }
+                            else { history.endGrouping("shape-gradient-angle") }
+                        })
                         Text("\(Int(shapeGradientAngleBinding(for: index).wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
                     }
                 } else {
@@ -212,7 +215,10 @@ struct WidgetEditorView: View {
             if element.kind == .text {
                 HStack {
                     Text("Font size").font(.caption)
-                    Slider(value: binding(for: index, keyPath: \.style.fontSize), in: 8...48, step: 1)
+                    Slider(value: binding(for: index, keyPath: \.style.fontSize), in: 8...48, step: 1, onEditingChanged: { editing in
+                        if editing { history.beginGrouping("font-size", current: document) }
+                        else { history.endGrouping("font-size") }
+                    })
                     Text("\(Int(element.style.fontSize))").font(.caption.monospacedDigit()).frame(width: 28)
                 }
                 Picker("Weight", selection: binding(for: index, keyPath: \.style.fontWeight)) {
@@ -232,19 +238,28 @@ struct WidgetEditorView: View {
             if element.kind == .shape {
                 HStack {
                     Text("Corner radius").font(.caption)
-                    Slider(value: binding(for: index, keyPath: \.style.cornerRadius), in: 0...48, step: 1)
+                    Slider(value: binding(for: index, keyPath: \.style.cornerRadius), in: 0...48, step: 1, onEditingChanged: { editing in
+                        if editing { history.beginGrouping("corner-radius", current: document) }
+                        else { history.endGrouping("corner-radius") }
+                    })
                     Text("\(Int(element.style.cornerRadius))").font(.caption.monospacedDigit()).frame(width: 24)
                 }
                 HStack {
                     Text("Border").font(.caption)
-                    Slider(value: binding(for: index, keyPath: \.style.borderWidth), in: 0...8, step: 0.5)
+                    Slider(value: binding(for: index, keyPath: \.style.borderWidth), in: 0...8, step: 0.5, onEditingChanged: { editing in
+                        if editing { history.beginGrouping("border-width", current: document) }
+                        else { history.endGrouping("border-width") }
+                    })
                     Text("\(element.style.borderWidth, specifier: "%.1f")").font(.caption.monospacedDigit()).frame(width: 28)
                     ColorPicker("Border color", selection: elementBorderColorBinding(for: index)).labelsHidden()
                 }
             }
             HStack {
                 Text("Opacity").font(.caption)
-                Slider(value: binding(for: index, keyPath: \.style.opacity), in: 0...1, step: 0.05)
+                Slider(value: binding(for: index, keyPath: \.style.opacity), in: 0...1, step: 0.05, onEditingChanged: { editing in
+                    if editing { history.beginGrouping("opacity", current: document) }
+                    else { history.endGrouping("opacity") }
+                })
                 Text("\(Int(element.style.opacity * 100))%").font(.caption.monospacedDigit()).frame(width: 38)
             }
             HStack {
@@ -255,17 +270,26 @@ struct WidgetEditorView: View {
             }
             HStack {
                 Text("Blur").font(.caption)
-                Slider(value: binding(for: index, keyPath: \.style.shadowRadius), in: 0...24, step: 1)
+                Slider(value: binding(for: index, keyPath: \.style.shadowRadius), in: 0...24, step: 1, onEditingChanged: { editing in
+                    if editing { history.beginGrouping("shadow-radius", current: document) }
+                    else { history.endGrouping("shadow-radius") }
+                })
                 Text("\(Int(element.style.shadowRadius))").font(.caption.monospacedDigit()).frame(width: 24)
             }
             HStack {
                 Text("Shadow X").font(.caption)
-                Slider(value: binding(for: index, keyPath: \.style.shadowX), in: -20...20, step: 1)
+                Slider(value: binding(for: index, keyPath: \.style.shadowX), in: -20...20, step: 1, onEditingChanged: { editing in
+                    if editing { history.beginGrouping("shadow-x", current: document) }
+                    else { history.endGrouping("shadow-x") }
+                })
                 Text("\(Int(element.style.shadowX))").font(.caption.monospacedDigit()).frame(width: 24)
             }
             HStack {
                 Text("Shadow Y").font(.caption)
-                Slider(value: binding(for: index, keyPath: \.style.shadowY), in: -20...20, step: 1)
+                Slider(value: binding(for: index, keyPath: \.style.shadowY), in: -20...20, step: 1, onEditingChanged: { editing in
+                    if editing { history.beginGrouping("shadow-y", current: document) }
+                    else { history.endGrouping("shadow-y") }
+                })
                 Text("\(Int(element.style.shadowY))").font(.caption.monospacedDigit()).frame(width: 24)
             }
             HStack(spacing: 10) {
@@ -300,7 +324,10 @@ struct WidgetEditorView: View {
                 }
                 HStack {
                     Text("Angle").font(.caption)
-                    Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15)
+                    Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
+                        if editing { history.beginGrouping("background-gradient-angle", current: document) }
+                        else { history.endGrouping("background-gradient-angle") }
+                    })
                     Text("\(Int(backgroundGradientAngleBinding.wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
                 }
             } else {
