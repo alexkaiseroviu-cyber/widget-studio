@@ -105,6 +105,13 @@ Therefore:
 - The uploaded simulator `.app` is not installable on a physical iPhone and is not a TestFlight package.
 - When the user is ready to fund enrollment, replace placeholder identifiers with identifiers registered to their Apple Developer team and configure signing secrets securely in GitHub.
 
+## Widget-family preview selection
+
+- The editor now exposes all seven supported WidgetKit families in a live preview selector: Small, Medium, Large, Extra Large, Lock Screen Inline, Circular, and Rectangular.
+- Changing the preview family updates the design document, participates in undo history, and persists through the existing save callback.
+- The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
+- The new selector and visual parity change require the current GitHub Actions simulator build to complete before they can be marked build-verified.
+
 ## Known limitations and remaining validation
 
 - Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
