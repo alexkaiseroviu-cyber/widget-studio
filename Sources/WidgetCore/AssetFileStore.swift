@@ -54,6 +54,55 @@ public struct AssetFileStore: Sendable {
         if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
     }
 
+    /// Removes only old, unreferenced files created by this store. The caller must
+    /// supply a complete reference snapshot; callers should fail closed if decoding fails.
+    @discardableResult
+    public func collectUnusedAssets(
+        referencedFileNames: Set<String>,
+        olderThan cutoff: Date
+    ) throws -> Int {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: rootURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else { return 0 }
+
+        let resolvedRoot = rootURL.standardizedFileURL.resolvingSymlinksInPath()
+        let urls = try FileManager.default.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )
+        var candidates: [LocalAssetFileCandidate] = []
+        for url in urls {
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])
+            guard values.isRegularFile == true,
+                  values.isSymbolicLink != true,
+                  url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath() == resolvedRoot,
+                  let modified = values.contentModificationDate else { continue }
+            candidates.append(LocalAssetFileCandidate(fileName: url.lastPathComponent, lastModified: modified))
+        }
+
+        let selected = LocalAssetCleanupPolicy.candidates(
+            files: candidates,
+            referencedFileNames: referencedFileNames,
+            olderThan: cutoff
+        )
+        for fileName in selected {
+            let target = rootURL.appendingPathComponent(fileName, isDirectory: false)
+            guard target.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath() == resolvedRoot else {
+                continue
+            }
+            try FileManager.default.removeItem(at: target)
+        }
+        return selected.count
+    }
+
+    public static func isManagedAssetFileName(_ value: String) -> Bool {
+        guard isSafeFileName(value) else { return false }
+        let url = URL(fileURLWithPath: value)
+        guard ["jpg", "png", "heic", "webp"].contains(url.pathExtension.lowercased()) else { return false }
+        return UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil
+    }
+
     public static func isSafeFileName(_ value: String) -> Bool {
         !value.isEmpty && value == URL(fileURLWithPath: value).lastPathComponent && !value.contains("..")
     }
