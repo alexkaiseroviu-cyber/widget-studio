@@ -1,47 +1,57 @@
 # Widget Studio
 
-Native iOS/iPadOS custom widget builder. Shared design documents are declarative JSON so the SwiftUI editor and WidgetKit extension can render the same safe model.
+Native SwiftUI iOS/iPadOS widget designer with a shared declarative design model for the editor and WidgetKit extension.
 
-## Core package
+## Requirements
+
+- Xcode 16 or later with the iOS 17 SDK (the CI currently uses a GitHub-hosted macOS 15 runner)
+- Swift 6
+- XcodeGen
+- An Apple Developer account and correctly configured App IDs, App Groups, and provisioning profiles for device distribution
+
+## Core package and tests
+
+Run the core package tests from the repository root:
 
 ```sh
 swift test
 ```
 
-## Templates
+The current test suite covers document encoding/decoding, legacy image settings, validation, template families and copies, asset-file safety, and the WidgetKit publication document contract.
 
-The built-in catalog includes editable starters for all seven supported WidgetKit families. Templates instantiate as independent design documents with fresh IDs.
+## iOS project
 
-## Backend
+Generate the Xcode project and build the app plus WidgetKit extension:
 
-`backend/migrations/001_initial_schema.sql` is a draft migration. Apply only after a Supabase project has been explicitly selected and verified. Never put Supabase service-role credentials in the iOS app; use a publishable key and enforce RLS.
+```sh
+xcodegen generate --spec project.yml
+xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
 
-## Monetization
-
-Use StoreKit 2 directly for iOS subscriptions and lifetime purchases. Do not require a paid billing connector or third-party billing plugin for the first release.
-
-## Supabase project
-
-The Free-plan project is provisioned in `us-east-1`:
-
-- Project ref: `kyndvdvefezprwdkhjsk`
-- URL: `https://kyndvdvefezprwdkhjsk.supabase.co`
-- iOS client uses the project's publishable key in `AppleApp/WidgetStudio/Backend/SupabaseConfiguration.swift`.
-- Never place a Supabase secret/service-role key in the app or widget extension. All user-owned rows and objects are protected by RLS.
-- Swift SDK is pinned to the stable `2.51.0` release line in `project.yml` (the v3 SDK is currently a public alpha).
-
-The live database migrations are tracked in `backend/migrations/`. Migration `001_initial_schema` and the owner-index follow-up `002_index_asset_and_template_owners` have been applied to the hosted project.
+The GitHub Actions workflow at `.github/workflows/ios-build.yml` performs package tests, project generation, dependency resolution, and an iOS Simulator build. It uploads the simulator `.app` bundle as the `WidgetStudio-iOS-Simulator-Build` artifact. This artifact is for simulator validation; it is not an installable iPhone/TestFlight package.
 
 ## WidgetKit publication
 
-The app and extension share `group.com.example.widgetstudio`. Saving or creating a design writes its validated Codable document to the App Group defaults store and requests a WidgetKit timeline reload. The extension renders the latest published document; add the Widget Studio widget to the Home Screen or Lock Screen after installing the app. The App Group identifier must remain identical in both targets and in the Apple Developer provisioning profiles.
+The app and extension share the App Group identifier `group.com.example.widgetstudio`. Saving a design writes its Codable document to the shared defaults store and requests a WidgetKit timeline reload. Add the Widget Studio widget to the Home Screen or Lock Screen after installing the signed app.
 
-## Cloud account and sync
+The App Group identifier and bundle identifiers in `project.yml` and both entitlement files are development placeholders. Before device distribution, replace them with identifiers registered to the app owner's Apple Developer team, enable the same App Group for both App IDs, and configure matching provisioning profiles.
 
-Open the account icon in the design library to create an account or sign in with email/password, then run **Sync designs**. Sync is opt-in and manual in this milestone. Local-first editing continues without an account. The Supabase client uses only the publishable key; the database's authenticated RLS policies enforce ownership. Email confirmation settings are controlled by the Supabase Auth project configuration.
+## Templates and editor
 
-Cloud sync currently synchronizes design documents only. Image binary upload/download, remote deletion propagation, conflict-resolution UI, and automatic background sync remain future work.
+The built-in template catalog contains starter designs for all seven supported WidgetKit families. Templates instantiate as independent editable documents with fresh identifiers.
 
-## Automated iOS build
+The editor supports local design persistence, layer editing, image import, image fit/fill alignment, and WidgetKit publication. The extension renders the supported design elements from the shared document.
 
-A GitHub Actions workflow is included at `.github/workflows/ios-build.yml`. It expects the repository root to contain `WidgetStudio-Development-Snapshot.zip`, extracts it, runs the Swift package tests, generates the Xcode project with XcodeGen, and builds the app plus WidgetKit extension for the iOS Simulator on a GitHub-hosted macOS runner. The workflow has not been executed yet because no GitHub remote repository is connected.
+## Supabase backend
+
+The iOS client connects to the selected Supabase Free-plan project using its publishable key. Never embed a Supabase secret/service-role key in the app. Authenticated database and storage access is intended to be constrained by row-level security (RLS) and owner-scoped storage policies.
+
+The live project's migrations are tracked in `backend/migrations/`. Cloud sync is opt-in and manual from the account screen. It includes design-document synchronization and associated image asset transfer; remote deletion propagation, conflict-resolution UI, and automatic background sync are not implemented yet.
+
+Email confirmation behavior is controlled by the Supabase Auth project settings. End-to-end signed-in device testing against the hosted Data API and Storage remains a release-validation task.
+
+## Release limitations
+
+A successful simulator build does not establish that the app is ready for App Store release. Device signing, App Group entitlement provisioning, physical-device testing, widget refresh behavior, accessibility review, privacy disclosures, and TestFlight/App Store validation remain outstanding.
+
+Monetization can be implemented with StoreKit 2 after the core editor and device experience are validated.
