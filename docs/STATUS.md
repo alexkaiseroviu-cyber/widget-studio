@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (public; visibility verified on 2026-12-03).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #71, commit `01868da72a8cd99461a43a34f46c54dead77b3d0`; Swift tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator artifact upload succeeded.
+- Latest fully verified build: GitHub Actions run #84, commit `8929ea846144aefa5c428204885f721ebf1a9c21`; Swift tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator artifact upload succeeded. The uploaded artifact is `WidgetStudio-iOS-Simulator-Build` (7,940,079 bytes).
 - CI blocker observed on 2026-12-03: iOS build runs #72–#83 failed before the first workflow step. The affected macOS jobs report `runner_id: 0`, an empty `steps` array, and no downloadable logs. Latest checked attempt: run #83 (job ID 144079389749) failed with runner ID 0 and zero steps. This is not evidence of a Swift compile/test failure. The exact account-side reason is not exposed by the available job-log response; repository Actions permissions have since been inspected and are already set to allow all actions with read/write workflow-token permissions. The user changed repository visibility to public on 2026-12-03 after the included private-repository compute allowance was exhausted. Public repository standard hosted runner usage should be free; a fresh build is required to confirm runner allocation is restored.
 - A temporary automatic retry workflow was removed on 2026-12-03 because it generated additional failed runs without acquiring runners. The main iOS build workflow is retained and can be manually dispatched after hosted-runner access is restored.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
@@ -19,14 +19,15 @@ Last updated: 2026-12-03
 ## Implemented
 
 ### Core document model
-- Design validation now also checks document background fills and saved appearance presets. Added regression tests for invalid background colors and invalid saved-style values. Commits `1236003` and `4491257`. These changes are committed but not CI-verified because GitHub-hosted macOS jobs still fail before runner assignment.
-- Expanded design validation to reject malformed appearance values: invalid six-digit hex colors, negative/non-finite border and shadow dimensions, non-positive/non-finite font sizes, and malformed or unsorted gradient stops. Added duplicate asset-ID detection. Regression tests cover invalid styles, malformed gradients, and duplicate asset identifiers. These latest changes are committed but not yet CI-verified because GitHub-hosted runners are failing before job startup.
+- Design validation now also checks document background fills and saved appearance presets. Added regression tests for invalid background colors and invalid saved-style values. Commits `1236003` and `4491257`. These changes were included in successful simulator build #84.
+- Expanded design validation to reject malformed appearance values: invalid six-digit hex colors, negative/non-finite border and shadow dimensions, non-positive/non-finite font sizes, and malformed or unsorted gradient stops. Added duplicate asset-ID detection. Regression tests cover invalid styles, malformed gradients, and duplicate asset identifiers. Included in successful simulator build #84.
 - Codable widget design documents with normalized element frames.
 - Seven WidgetKit families: systemSmall, systemMedium, systemLarge, systemExtraLarge, accessoryInline, accessoryCircular, and accessoryRectangular.
 - Elements: text, image, shape, symbol, progress, gauge, battery, countdown, clock, date, divider, and chart.
 - Appearance model: solid and linear-gradient fills, foreground and border colors, border width, corner radius, opacity, shadows, typography, and font design.
 - Persistent groups, asset references, and saved-style data structures.
 - JSON codec and design validation.
+- Added opt-in validated JSON import/export APIs: `decodeValidated` rejects decoded documents with schema or integrity issues, and `encodeValidated` prevents exporting invalid documents while preserving the permissive legacy `decode`/`encode` APIs for existing stored data. Regression tests cover valid round-trip, invalid import, and invalid export. CI verification pending.
 - Progress parsing supports normalized fractions and percentage values with clamping.
 - Countdown date parsing and ISO-8601 serialization.
 
