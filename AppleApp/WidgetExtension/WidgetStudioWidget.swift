@@ -106,12 +106,20 @@ private struct WidgetStudioWidgetView: View {
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))
         case .symbol:
             Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(foreground)
-        case .progress, .gauge:
-            ProgressView(value: 0.65).tint(foreground).progressViewStyle(.linear)
+        case .progress:
+            ProgressView(value: WidgetElementValue.progress(element.content))
+                .tint(foreground).progressViewStyle(.linear)
+        case .gauge:
+            ProgressView(value: WidgetElementValue.progress(element.content))
+                .tint(foreground).progressViewStyle(.circular)
         case .battery:
             Label("72%", systemImage: "battery.75percent").foregroundStyle(foreground).font(.caption)
         case .countdown:
-            Text(element.content.isEmpty ? "Countdown" : element.content).foregroundStyle(foreground).font(.caption)
+            if let target = WidgetElementValue.countdownDate(element.content) {
+                Text(target, style: .timer).foregroundStyle(foreground).font(.caption.monospacedDigit())
+            } else {
+                Text("Set countdown date").foregroundStyle(foreground).font(.caption)
+            }
         case .clock:
             Text(Date.now, style: .time).font(.system(size: min(max(element.style.fontSize, 12), 40), weight: .bold, design: .rounded)).foregroundStyle(foreground)
         case .date:
