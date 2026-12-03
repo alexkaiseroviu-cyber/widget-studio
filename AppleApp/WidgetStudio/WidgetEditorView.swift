@@ -960,7 +960,7 @@ private struct WidgetCanvas: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: imageAlignment(element.imageAlignment ?? .center))
                     .clipped().opacity(element.style.opacity)
             } else {
-                Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(.white.opacity(0.7)).padding(8)
+                Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(foreground.opacity(0.7)).padding(8)
             }
         case .chart:
             let values = WidgetChartData.values(from: element.content)
