@@ -83,6 +83,14 @@ jobs:
             exit 1
           fi
           echo "Verified WidgetKit extension point: $EXTENSION_POINT"
+          APP_PLIST="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/Info.plist"
+          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST")"
+          EXTENSION_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$EXTENSION_PLIST")"
+          if [ "$APP_VERSION" != "$EXTENSION_VERSION" ]; then
+            echo "App build version ($APP_VERSION) does not match widget extension ($EXTENSION_VERSION)."
+            exit 1
+          fi
+          echo "Verified matching app and extension build version: $APP_VERSION"
       - name: Run iPhone simulator UI smoke test
         run: |
           SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
