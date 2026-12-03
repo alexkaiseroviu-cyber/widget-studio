@@ -230,9 +230,12 @@ final class DesignStore {
         save()
         if let latest = designs.first {
             publish(latest)
-        } else {
-            sharedDefaults?.removeObject(forKey: WidgetPublication.defaultsKey)
+        } else if let sharedDefaults {
+            sharedDefaults.removeObject(forKey: WidgetPublication.defaultsKey)
             WidgetCenter.shared.reloadAllTimelines()
+            publicationMessage = "No design is currently published."
+        } else {
+            publicationMessage = "Widget sharing storage is unavailable. The saved designs were deleted locally."
         }
         performLocalAssetCleanup()
         scheduleAutomaticSync()
