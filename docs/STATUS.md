@@ -253,3 +253,10 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - Asset store read, URL, and remove operations reject malformed asset metadata instead of trusting a path-safe filename alone.
 - Regression tests cover valid and malformed metadata plus import/read/remove file lifecycle.
 - The editor and WidgetKit renderer continue to use the same image fill/fit and nine-position alignment settings. CI verification of this hardening is pending; physical-device rendering and memory behavior remain untested.
+
+
+## VoiceOver layer management
+
+- The canvas exposes VoiceOver custom actions to select, move, and resize an element without dragging.
+- The layer list now exposes VoiceOver custom actions to move a layer forward/backward, duplicate it, or delete it, alongside the existing context-menu commands.
+- These controls use the same editor operations and undo checkpoints as their touch/context-menu equivalents. Simulator build verification is pending; physical VoiceOver testing remains outstanding.
