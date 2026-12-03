@@ -25,24 +25,29 @@ struct WidgetEditorView: View {
     private var selectedIndex: Int? { document.elements.firstIndex { $0.id == selectedID } }
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(spacing: 12) {
-                editorToolbar
-                // Keep global canvas styling above the large preview so it is
-                // immediately discoverable and does not require scrolling past it.
-                backgroundInspector
-                WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
-                    .aspectRatio(canvasAspect, contentMode: .fit)
-                    .frame(maxWidth: 520)
-                    .padding(.horizontal)
-                if showingLayers { layerPanel }
-                if showingInspector, let index = selectedIndex { inspector(for: index) }
+        GeometryReader { viewport in
+            ScrollView(.vertical) {
+                VStack(spacing: 12) {
+                    editorToolbar
+                    // Keep global canvas styling above the large preview so it is
+                    // immediately discoverable and does not require scrolling past it.
+                    backgroundInspector
+                    WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
+                        .aspectRatio(canvasAspect, contentMode: .fit)
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal)
+                    if showingLayers { layerPanel }
+                    if showingInspector, let index = selectedIndex { inspector(for: index) }
+                }
+                // A vertical ScrollView does not constrain its content's width.
+                // Pin the editor stack to the actual viewport to prevent wide
+                // child controls from expanding the scrollable content sideways.
+                .frame(width: viewport.size.width, alignment: .top)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .accessibilityIdentifier("editor-content-scroll")
         }
-        .accessibilityIdentifier("editor-content-scroll")
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -450,10 +455,9 @@ struct WidgetEditorView: View {
                 ColorPicker("Background", selection: backgroundColorBinding)
             }
         }
-        // The vertical ScrollView can otherwise size this inspector to the
-        // segmented picker's intrinsic width. Pin it to the viewport first.
+        // The parent editor stack is explicitly constrained to the viewport.
         .padding(.horizontal, 18)
-        .containerRelativeFrame(.horizontal)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
