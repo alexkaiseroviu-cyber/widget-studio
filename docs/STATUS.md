@@ -19,6 +19,7 @@ Last updated: 2026-12-03
 ## Implemented
 
 ### Undo and redo history
+- A template-clone regression test initially contained doubled Swift key-path escape characters; CI run #89 exposed the compile errors. Corrected all ten malformed key paths in commit `ea3e1ac`; the correction is queued for CI verification in run #95.
 - Extracted editor history into the `WidgetCore.DesignHistory` value type so history behavior can be unit-tested independently of SwiftUI.
 - History snapshots are value-semantic document copies; duplicate checkpoints are ignored, new edits after undo clear the redo branch, and both stacks are bounded by a configurable limit (default 60, minimum 1).
 - Updated the editor toolbar and undo/redo handlers to use `DesignHistory`, retaining selection cleanup when restoring a document.
