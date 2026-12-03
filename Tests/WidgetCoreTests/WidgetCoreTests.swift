@@ -104,6 +104,23 @@ final class WidgetCoreTests: XCTestCase {
                            byteCount: AssetFileStore.maximumAssetBytes + 1)))
     }
 
+    func testAssetFileStoreImportReadAndRemoveRoundTrip() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WidgetStudioAssetTests-" + UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = AssetFileStore(rootURL: root)
+        let source = Data(repeating: 0x5A, count: 4096)
+        let asset = try store.importData(source, mimeType: "image/jpeg")
+
+        XCTAssertTrue(AssetFileStore.isValidAssetReference(asset))
+        XCTAssertEqual(try store.data(for: asset), source)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try store.url(for: asset).path))
+
+        try store.remove(asset)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(asset.fileName).path))
+    }
+
     func testImageCropSettingsRoundTrip() throws {
         let element = DesignElement(kind: .image,
             frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8),
