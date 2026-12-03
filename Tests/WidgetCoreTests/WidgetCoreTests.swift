@@ -410,7 +410,7 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(TemplateCatalog.all.count, 7)
         XCTAssertTrue(TemplateCatalog.validationIssues.isEmpty,
                       "Invalid built-in templates: \\(TemplateCatalog.validationIssues)")
-        XCTAssertEqual(Set(TemplateCatalog.all.map(\\.id)).count, TemplateCatalog.all.count)
+        XCTAssertEqual(Set(TemplateCatalog.all.map(\.id)).count, TemplateCatalog.all.count)
     }
 
     func testTemplateClonesHaveIndependentDocumentAndElementIdentifiers() throws {
@@ -424,14 +424,14 @@ final class WidgetCoreTests: XCTestCase {
             XCTAssertEqual(first.name, "First copy")
             XCTAssertEqual(second.name, "Second copy")
             XCTAssertEqual(first.family, template.family)
-            XCTAssertEqual(first.elements.map(\\.kind), template.document.elements.map(\\.kind))
-            XCTAssertEqual(Set(first.elements.map(\\.id)).count, first.elements.count)
-            XCTAssertEqual(Set(second.elements.map(\\.id)).count, second.elements.count)
+            XCTAssertEqual(first.elements.map(\.kind), template.document.elements.map(\.kind))
+            XCTAssertEqual(Set(first.elements.map(\.id)).count, first.elements.count)
+            XCTAssertEqual(Set(second.elements.map(\.id)).count, second.elements.count)
 
-            let sourceElementIDs = Set(template.document.elements.map(\\.id))
-            XCTAssertTrue(Set(first.elements.map(\\.id)).isDisjoint(with: sourceElementIDs))
-            XCTAssertTrue(Set(second.elements.map(\\.id)).isDisjoint(with: sourceElementIDs))
-            XCTAssertTrue(Set(first.elements.map(\\.id)).isDisjoint(with: Set(second.elements.map(\\.id))))
+            let sourceElementIDs = Set(template.document.elements.map(\.id))
+            XCTAssertTrue(Set(first.elements.map(\.id)).isDisjoint(with: sourceElementIDs))
+            XCTAssertTrue(Set(second.elements.map(\.id)).isDisjoint(with: sourceElementIDs))
+            XCTAssertTrue(Set(first.elements.map(\.id)).isDisjoint(with: Set(second.elements.map(\.id))))
 
             XCTAssertTrue(DesignValidator.validate(first).isEmpty, template.id)
             XCTAssertTrue(DesignValidator.validate(second).isEmpty, template.id)
