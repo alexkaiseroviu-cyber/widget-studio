@@ -1,16 +1,16 @@
 # Widget Studio — development status
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Repository and build pipeline
 
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build before the current editor changes: workflow run #24, commit `97916596c77d5a1b38ed702908cabbce54093e9b`; succeeded.
-- Run #24 passed all 14 Swift package tests and compiled the app and widget extension.
-- The next build for commit `2d998dbf4ee53612b1c9ef7972c0af23446bfc9f` passed tests and project generation/dependency resolution; iOS app/widget compilation was still running at last inspection.
-- Additional typography and shape styling controls were committed after that build started; their exact commit still requires a fresh completed CI build.
+- Latest fully verified build: GitHub Actions run #39, commit `d5391cf001afab5718162672e56fb8554fb15a08`; succeeded.
+- Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
+- The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, and explicit `WidgetCore.FillStyle` qualification are included in that verified build.
+- A follow-on saved appearance preset feature is committed in `1a602fc52273bd1a8573b0dfd49bc2acb3d4fa8c`; its CI run #40 is queued/in progress and is not yet verified.
 
 ## Implemented
 
@@ -33,7 +33,8 @@ Last updated: 2026-12-02
 - Add text, shapes, symbols, progress indicators, gauges, countdowns, and images.
 - Inspector controls for text content, font size, opacity, normalized frame values, image fit/crop mode, and nine-position image alignment.
 - Color controls for canvas background and selected element foreground/fill.
-- Latest editor commit adds text font-weight/typeface selection, shape corner-radius control, and border width/color controls. These controls are committed but awaiting a completed CI build.
+- Inspector controls include text font weight/typeface, shape corner radius and border width/color, canvas and shape solid/gradient fills with adjustable stops/angle, and element shadow color/blur/offsets.
+- Saved appearance presets can be saved from the selected layer and applied to another selected layer in the same design; the implementation is awaiting CI run #40.
 - Photo import normalizes images to JPEG and compresses them below the 10 MB asset limit.
 - Replacing a selected image preserves its layer identity and frame.
 
@@ -41,7 +42,7 @@ Last updated: 2026-12-02
 - Document-driven rendering from the App Group shared container.
 - Supports all seven WidgetKit families.
 - Renders visible text, shapes, symbols, progress, gauges, countdowns, clock/date, dividers, and imported image assets.
-- Supports solid/gradient backgrounds, shape fills, text typography, image fit/crop mode, and crop alignment.
+- Supports solid/gradient backgrounds, shape fills, text typography, element shadows, image fit/crop mode, and crop alignment.
 - Countdown uses WidgetKit-compatible timer text for live display.
 
 ### Backend
