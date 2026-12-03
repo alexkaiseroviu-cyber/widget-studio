@@ -171,7 +171,7 @@ final class DesignStore {
             guard let published = try? WidgetPublication.decode(publishedData) else { return }
             referenceDocuments.append(published)
         }
-        let referencedFileNames = Set(referenceDocuments.flatMap { $0.assets.map(\\.fileName) })
+        let referencedFileNames = Set(referenceDocuments.flatMap { $0.assets.map(\.fileName) })
         let cutoff = Date().addingTimeInterval(-7 * 24 * 60 * 60)
         do {
             _ = try assetStore.collectUnusedAssets(
