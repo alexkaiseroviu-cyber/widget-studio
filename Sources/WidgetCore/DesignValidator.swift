@@ -38,7 +38,10 @@ public enum DesignValidator {
             if !element.style.opacity.isFinite || !(0...1).contains(element.style.opacity) {
                 issues.append(.invalidOpacity(element.id))
             }
-            if !isValid(style: element.style) { issues.append(.invalidStyle(element.id)) }
+            if !isValid(style: element.style)
+                || (element.textAlignment.map { !["leading", "center", "trailing"].contains($0.lowercased()) } ?? false) {
+                issues.append(.invalidStyle(element.id))
+            }
             if let assetID = element.assetID, !document.assets.contains(where: { $0.id == assetID }) {
                 issues.append(.missingAsset(element.id))
             }
