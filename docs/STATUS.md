@@ -119,6 +119,11 @@ Therefore:
 - The editor canvas corner radius now follows the same family-specific values as the WidgetKit renderer, reducing a visible preview mismatch.
 - The new selector and visual parity change require the current GitHub Actions simulator build to complete before they can be marked build-verified.
 
+## CI queue management
+
+- The iOS build workflow now uses a shared concurrency group and cancels superseded runs, so the newest commit is prioritized instead of allowing every intermediate push to build serially.
+- This applies to runs created with the updated workflow configuration; already queued historical runs may still need to drain.
+
 ## Known limitations and remaining validation
 
 - Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
