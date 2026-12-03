@@ -25,18 +25,22 @@ struct WidgetEditorView: View {
     private var selectedIndex: Int? { document.elements.firstIndex { $0.id == selectedID } }
 
     var body: some View {
-        VStack(spacing: 12) {
-            editorToolbar
-            WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
-                .aspectRatio(canvasAspect, contentMode: .fit)
-                .frame(maxWidth: 520)
-                .padding(.horizontal)
-            backgroundInspector
-            if showingLayers { layerPanel }
-            if showingInspector, let index = selectedIndex { inspector(for: index) }
-            Spacer(minLength: 0)
+        ScrollView(.vertical) {
+            VStack(spacing: 12) {
+                editorToolbar
+                WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
+                    .aspectRatio(canvasAspect, contentMode: .fit)
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal)
+                backgroundInspector
+                if showingLayers { layerPanel }
+                if showingInspector, let index = selectedIndex { inspector(for: index) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .padding(.top, 8)
+        .accessibilityIdentifier("editor-content-scroll")
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

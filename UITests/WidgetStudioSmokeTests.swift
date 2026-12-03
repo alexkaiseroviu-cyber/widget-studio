@@ -25,7 +25,15 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["Redo"].exists, "The editor should expose Redo.")
         XCTAssertTrue(app.buttons["Layers"].exists, "The editor should expose the Layers control.")
         XCTAssertTrue(app.buttons["Text"].exists, "The editor should expose the Text tool.")
-        attachScreenshot(of: app, named: "02-widget-editor")
+
+        let editorScrollView = app.scrollViews["editor-content-scroll"]
+        XCTAssertTrue(editorScrollView.waitForExistence(timeout: 5), "The editor content should be vertically scrollable.")
+        let backgroundHeading = app.staticTexts["CANVAS BACKGROUND"]
+        XCTAssertTrue(backgroundHeading.waitForExistence(timeout: 5), "The canvas background controls should exist below the canvas.")
+        attachScreenshot(of: app, named: "02-widget-editor-top")
+        editorScrollView.swipeUp()
+        XCTAssertTrue(backgroundHeading.isHittable, "The canvas background controls should be reachable by scrolling.")
+        attachScreenshot(of: app, named: "03-widget-editor-scrolled")
     }
 
     @MainActor
