@@ -31,8 +31,7 @@ struct WidgetEditorView: View {
                     editorToolbar
                     // Keep global canvas styling above the large preview so it is
                     // immediately discoverable and does not require scrolling past it.
-                    backgroundInspector
-                        .frame(width: max(0, viewport.size.width - 32), alignment: .leading)
+                    backgroundInspector(availableWidth: max(0, viewport.size.width - 32))
                     WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                         .aspectRatio(canvasAspect, contentMode: .fit)
                         .frame(maxWidth: 520)
@@ -411,17 +410,13 @@ struct WidgetEditorView: View {
         .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
     }
 
-    private var backgroundInspector: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func backgroundInspector(availableWidth: CGFloat) -> some View {
+        let controlWidth = max(0, availableWidth - 36)
+        return VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            // Stack the mode actions vertically. This avoids intrinsic-width
-            // negotiation in a horizontal row and guarantees each action has
-            // the full available inspector width on compact screens.
             VStack(spacing: 8) {
-                backgroundModeButton("Solid", isGradient: false)
-                    .frame(maxWidth: .infinity)
-                backgroundModeButton("Gradient", isGradient: true)
-                    .frame(maxWidth: .infinity)
+                backgroundModeButton("Solid", isGradient: false, width: controlWidth)
+                backgroundModeButton("Gradient", isGradient: true, width: controlWidth)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
@@ -438,7 +433,7 @@ struct WidgetEditorView: View {
                             .labelsHidden()
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: controlWidth, alignment: .leading)
                 HStack {
                     Text("Angle").font(.caption)
                     Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
@@ -447,25 +442,27 @@ struct WidgetEditorView: View {
                     })
                     Text("\(Int(backgroundGradientAngleBinding.wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
                 }
+                .frame(width: controlWidth, alignment: .leading)
             } else {
                 ColorPicker("Background", selection: backgroundColorBinding)
+                    .frame(width: controlWidth, alignment: .leading)
             }
         }
-        // The parent editor stack is explicitly constrained to the viewport.
         .padding(.horizontal, 18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: availableWidth, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
+    private func backgroundModeButton(_ title: String, isGradient: Bool, width: CGFloat) -> some View {
         let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
         return Button {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
+                .frame(width: width, minHeight: 44)
                 .contentShape(Rectangle())
         }
+        .frame(width: width)
         .buttonStyle(.bordered)
         .tint(isSelected ? .accentColor : .secondary)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
