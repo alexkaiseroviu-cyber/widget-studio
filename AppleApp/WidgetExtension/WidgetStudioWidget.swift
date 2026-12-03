@@ -88,7 +88,7 @@ private struct WidgetStudioWidgetView: View {
 
     private func shapeStyle(for fill: WidgetCore.FillStyle) -> AnyShapeStyle {
         switch fill {
-        case .solid(let hex): AnyShapeStyle(Color(hex: hex))
+        case .solid(let hex): return AnyShapeStyle(Color(hex: hex))
         case .linearGradient(let stops, let angle):
             let colors = stops.sorted { $0.location < $1.location }.map { Color(hex: $0.hex) }
             return AnyShapeStyle(LinearGradient(colors: colors.isEmpty ? [Color(hex: "#111318")] : colors,
