@@ -616,8 +616,8 @@ private struct WidgetCanvas: View {
                 .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF").opacity(element.style.opacity)).progressViewStyle(.linear)
         case .gauge:
             ProgressView(value: WidgetElementValue.progress(element.content))
-                .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF")).progressViewStyle(.circular)
-        case .battery: Label("72%", systemImage: "battery.75percent").foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+                .tint(foreground).progressViewStyle(.circular)
+        case .battery: Label("72%", systemImage: "battery.75percent").foregroundStyle(foreground)
         case .countdown:
             if let target = WidgetElementValue.countdownDate(element.content) {
                 Text(target, style: .timer).foregroundStyle(foreground)
