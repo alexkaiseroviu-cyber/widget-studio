@@ -131,6 +131,12 @@ Therefore:
 - The iOS build workflow now uses a shared concurrency group and cancels superseded runs, so the newest commit is prioritized instead of allowing every intermediate push to build serially.
 - This applies to runs created with the updated workflow configuration; already queued historical runs may still need to drain.
 
+## Image corner-radius parity
+
+- The image element's configured corner radius is now applied to both imported image content and the missing-image placeholder in the editor preview and WidgetKit renderer.
+- The change uses the same SwiftUI rounded-rectangle clipping policy in both render paths.
+- Simulator CI is required to verify compilation; actual on-device visual verification remains outstanding.
+
 ## Shared responsive text sizing and image fallback parity
 
 - `ElementStyle.resolvedFontSize` centralizes the supported 8–48 point text-size bounds in WidgetCore; both the editor preview and WidgetKit renderer use the same value.
