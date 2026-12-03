@@ -7,7 +7,7 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #65, commit `4a35d2b80fb720e1533bc8e144c96efc4efd57ff`; succeeded, including Swift tests, Xcode project generation, dependency resolution, app/widget compilation, and simulator artifact upload. Run #66 is validating background-expiration cancellation checkpoints.
+- Latest fully verified build: GitHub Actions run #71, commit `01868da72a8cd99461a43a34f46c54dead77b3d0`; Swift tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator artifact upload succeeded.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
 - A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 passed.
@@ -55,7 +55,9 @@ Last updated: 2026-12-03
 - Row Level Security is enabled; owner-scoped policies protect application rows and private image storage.
 - iOS client uses Supabase Swift SDK and a publishable key; no service-role key is embedded in source.
 - Email/password authentication and manual design sync client are implemented.
-- Cloud sync uploads/hydrates image assets and merges design records using update timestamps.
+- Cloud sync uploads/hydrates image assets, records owner-scoped metadata in `public.assets`, and merges design records using update timestamps.
+- A synchronized deletion tombstone is persisted before its cloud design row is deleted; the tombstone remains to prevent another device from restoring the deleted design.
+- After a successful merge, cloud asset garbage collection compares metadata paths against asset filenames referenced by local and remote designs. It removes only owner-prefixed, safe filenames older than seven days and absent from the reference set. Object bytes are deleted through the Supabase Storage API, then the metadata row is deleted. The grace period protects uploads while another device is still saving its design.
 - Durable deletion tombstones are stored locally and synchronized through the owner-scoped `design_deletions` table; tombstones suppress stale design copies during merge.
 - Baseline-aware cloud conflict detection compares local and remote document content against each device's last successfully synchronized snapshot, excluding `updatedAt` metadata.
 - Concurrent divergent edits are retained as conflict records rather than silently overwritten. The library exposes explicit actions to keep this device's version, keep the cloud version, or preserve both under a new design ID.
@@ -86,7 +88,7 @@ Therefore:
 - Conflict detection and manual conflict-resolution UI are implemented and simulator-build verified. Live conflict resolution across signed-in devices remains untested.
 - Automatic cloud sync is debounced after local create/edit/delete operations and when the app becomes active; overlapping requests are queued for a follow-up sync. The library exposes sync status and a retry action for failed syncs.
 - Best-effort iOS background refresh is registered with `BGTaskScheduler` using `BGAppRefreshTask`, the permitted task identifier, and the `fetch` background mode. Refresh requests ask for an earliest start 15 minutes later, but iOS controls actual scheduling and may defer or omit execution. The task checks authentication, re-schedules after completion, and responds to task expiration with cancellation checkpoints. Device-level scheduling and live background network behavior remain untested.
-- Image binary garbage collection and remote storage cleanup for assets no longer referenced are future work.
+- Cloud asset cleanup is implemented and simulator-build verified, but has not yet been exercised with a signed-in runtime containing actual objects. The live `widget-assets` bucket and `public.assets` table were both empty at implementation time, so no user files were deleted during development.
 - Accessibility, localization, performance, privacy review, and full release QA remain outstanding.
 
 ## Development rule
