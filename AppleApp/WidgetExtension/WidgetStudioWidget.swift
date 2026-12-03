@@ -28,7 +28,7 @@ private struct WidgetStudioProvider: TimelineProvider {
     private func loadEntry() -> WidgetStudioEntry {
         let defaults = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier)
         let document = defaults?.data(forKey: WidgetPublication.defaultsKey).flatMap {
-            try? WidgetPublication.decode($0)
+            try? WidgetPublication.decodeValidated($0)
         }
         let batteryLevel = defaults?.object(forKey: WidgetPublication.batteryLevelKey) as? Double
         return WidgetStudioEntry(date: .now, document: document, batteryLevel: batteryLevel)
