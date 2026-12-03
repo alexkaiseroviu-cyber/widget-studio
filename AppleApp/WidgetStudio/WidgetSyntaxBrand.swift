@@ -986,7 +986,7 @@ UFAk3LCwsLDcEe/v78D6+t8iERHMzBEgICD2xZubm4MAgAEACAAyAAAAGe/v
 3oMAgAEACAAjAAAODQECAgIBAgEBAgIBAQEDgAwRNdzrQgvUKtIj8UMZgAew
 87DzAHQA80D/PwHt7UD/P4AAgAEACAARAAAACMvLNTU1yzUAy4SGAlwApIOA
 AQAIAAUAAACBACqBhAAAAAEAAAAA
-"
+"""
 }
 
 /// Oxanium is intentionally reserved for the product name; interface copy keeps system typography.
