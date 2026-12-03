@@ -411,11 +411,15 @@ struct WidgetEditorView: View {
             // Use two flexible buttons instead of a segmented Picker. SwiftUI's
             // segmented control can retain an intrinsic width larger than the
             // editor viewport (especially with accessibility text sizing).
-            HStack(spacing: 8) {
-                backgroundModeButton("Solid", isGradient: false)
-                backgroundModeButton("Gradient", isGradient: true)
+            GeometryReader { geometry in
+                HStack(spacing: 8) {
+                    backgroundModeButton("Solid", isGradient: false)
+                        .frame(width: max(0, (geometry.size.width - 8) / 2))
+                    backgroundModeButton("Gradient", isGradient: true)
+                        .frame(width: max(0, (geometry.size.width - 8) / 2))
+                }
             }
-            .frame(maxWidth: .infinity)
+            .frame(height: 52)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
@@ -446,10 +450,11 @@ struct WidgetEditorView: View {
                 ColorPicker("Background", selection: backgroundColorBinding)
             }
         }
-        // The vertical ScrollView can otherwise size this inspector to the
-        // segmented picker's intrinsic width. Pin it to the viewport first.
+        // The vertical ScrollView proposes its viewport width to this
+        // inspector. Keep the content within that proposal; the GeometryReader
+        // above divides the available width explicitly between both mode buttons.
         .padding(.horizontal, 18)
-        .containerRelativeFrame(.horizontal)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
