@@ -413,36 +413,31 @@ struct WidgetEditorView: View {
     private var backgroundInspector: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            // Use two flexible buttons instead of a segmented Picker. SwiftUI's
-            // segmented control can retain an intrinsic width larger than the
-            // editor viewport (especially with accessibility text sizing).
-            GeometryReader { geometry in
-                HStack(spacing: 8) {
-                    backgroundModeButton("Solid", isGradient: false)
-                        .frame(width: max(0, (geometry.size.width - 8) / 2))
-                    backgroundModeButton("Gradient", isGradient: true)
-                        .frame(width: max(0, (geometry.size.width - 8) / 2))
-                }
+            // Stack the mode actions vertically. This avoids intrinsic-width
+            // negotiation in a horizontal row and guarantees each action has
+            // the full available inspector width on compact screens.
+            VStack(spacing: 8) {
+                backgroundModeButton("Solid", isGradient: false)
+                    .frame(maxWidth: .infinity)
+                backgroundModeButton("Gradient", isGradient: true)
+                    .frame(maxWidth: .infinity)
             }
-            .frame(height: 52)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
-                HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Start").font(.caption)
                         ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
                             .labelsHidden()
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("End").font(.caption)
                         ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
                             .labelsHidden()
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
                     Text("Angle").font(.caption)
                     Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
