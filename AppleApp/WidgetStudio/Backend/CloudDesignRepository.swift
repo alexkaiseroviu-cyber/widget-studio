@@ -107,7 +107,7 @@ private struct CloudDesignRecord: Codable, Sendable {
     }
 }
 
-private struct CloudDesignDeletionRecord: Codable, Sendable {
+struct CloudDesignDeletionRecord: Codable, Sendable {
     let designID: UUID
     let userID: UUID
     let deletedAt: Date
