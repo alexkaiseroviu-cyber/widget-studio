@@ -13,6 +13,24 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertTrue(DesignValidator.validate(restored).isEmpty)
     }
 
+    func testShadowStylePersistsAcrossDocumentRoundTrip() throws {
+        let style = ElementStyle(
+            shadowHex: "#101820",
+            shadowRadius: 12,
+            shadowX: -3,
+            shadowY: 7
+        )
+        let element = DesignElement(kind: .text,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.3),
+            content: "Shadow", style: style)
+        let document = WidgetDesignDocument(name: "Shadow", elements: [element])
+        let restored = try DesignDocumentCodec.decode(DesignDocumentCodec.encode(document))
+        XCTAssertEqual(restored.elements.first?.style.shadowHex, "#101820")
+        XCTAssertEqual(restored.elements.first?.style.shadowRadius, 12)
+        XCTAssertEqual(restored.elements.first?.style.shadowX, -3)
+        XCTAssertEqual(restored.elements.first?.style.shadowY, 7)
+    }
+
     func testGradientBackgroundAndShapeFillRoundTrip() throws {
         let background = FillStyle.linearGradient(stops: [
             GradientStop(location: 0, hex: "#102030"),
