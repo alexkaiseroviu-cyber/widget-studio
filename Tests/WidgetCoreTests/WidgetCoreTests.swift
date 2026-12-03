@@ -486,7 +486,9 @@ final class WidgetCoreTests: XCTestCase {
     }
 
     func testValidatedCodecAcceptsValidDocumentAndRoundTrips() throws {
-        let asset = AssetReference(fileName: "\(UUID().uuidString.lowercased()).jpg",
+        let assetID = UUID()
+        let asset = AssetReference(id: assetID,
+                                   fileName: "\(assetID.uuidString.lowercased()).jpg",
                                    mimeType: "image/jpeg", byteCount: 1024)
         let element = DesignElement(kind: .image,
             frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8),
