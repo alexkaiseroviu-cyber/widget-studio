@@ -10,7 +10,7 @@ Last updated: 2026-12-03
 - Latest fully verified build: GitHub Actions run #40, commit `1a602fc52273bd1a8573b0dfd49bc2acb3d4fa8c`; succeeded.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
 - Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
-- A follow-on core persistence test for saved appearance presets has now been added in commit `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; its CI run is pending.
+- A core codec round-trip test for saved appearance presets is committed in `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; CI run #41 is in progress.
 
 ## Implemented
 
@@ -40,6 +40,7 @@ Last updated: 2026-12-03
 
 ### WidgetKit extension
 - Document-driven rendering from the App Group shared container.
+- Battery elements render the last-known device battery percentage shared by the app, with a clear prompt when no reading is available.
 - Supports all seven WidgetKit families.
 - Renders visible text, shapes, symbols, progress, gauges, countdowns, clock/date, dividers, and imported image assets.
 - Supports solid/gradient backgrounds, shape fills, text typography, element shadows, image fit/crop mode, and crop alignment.
@@ -68,7 +69,7 @@ Therefore:
 
 - Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
 - App Group entitlements use placeholder identifiers until Apple Developer setup is funded.
-- Battery display currently uses a static 72% value; it is not connected to live battery telemetry.
+- Battery telemetry is implemented as a last-known snapshot: the iOS app enables UIDevice battery monitoring, writes the reading to App Group defaults, and requests WidgetKit timeline reloads when the app is active or battery notifications arrive. The widget renders the stored percentage; it does not poll continuously in the background. CI validation is pending.
 - Chart rendering is currently a placeholder, not a live chart data pipeline.
 - Supabase end-to-end runtime behavior requires signed-in simulator/device validation.
 - Cloud deletion propagation, robust conflict-resolution UI, and automatic background sync are not complete.
