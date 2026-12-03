@@ -7,10 +7,10 @@ Last updated: 2026-12-03
 - Repository: `alexkaiseroviu-cyber/widget-studio` (private).
 - iOS project is generated with XcodeGen on GitHub-hosted macOS runners.
 - The GitHub Actions workflow runs Swift package tests, resolves dependencies, builds the iOS app and WidgetKit extension for the iOS Simulator, and uploads the simulator app artifact.
-- Latest fully verified build: GitHub Actions run #39, commit `d5391cf001afab5718162672e56fb8554fb15a08`; succeeded.
+- Latest fully verified build: GitHub Actions run #40, commit `1a602fc52273bd1a8573b0dfd49bc2acb3d4fa8c`; succeeded.
 - Run #39 passed Swift package tests, Xcode project generation, dependency resolution, and compilation of the iOS app plus WidgetKit extension; the simulator app artifact uploaded successfully.
-- The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, and explicit `WidgetCore.FillStyle` qualification are included in that verified build.
-- A follow-on saved appearance preset feature is committed in `1a602fc52273bd1a8573b0dfd49bc2acb3d4fa8c`; its CI run #40 is queued/in progress and is not yet verified.
+- Run #40 passed Swift package tests, Xcode project generation, dependency resolution, iOS app and WidgetKit extension compilation, and simulator app artifact upload. The gradient editor, gradient persistence test, shadow editor, shadow WidgetKit rendering, shadow persistence test, saved appearance preset UI, and explicit `WidgetCore.FillStyle` qualification are included in the verified build.
+- A follow-on core persistence test for saved appearance presets has now been added in commit `de8e7517fd98927580dfe74b74f3bfecf4e3a9a0`; its CI run is pending.
 
 ## Implemented
 
@@ -34,7 +34,7 @@ Last updated: 2026-12-03
 - Inspector controls for text content, font size, opacity, normalized frame values, image fit/crop mode, and nine-position image alignment.
 - Color controls for canvas background and selected element foreground/fill.
 - Inspector controls include text font weight/typeface, shape corner radius and border width/color, canvas and shape solid/gradient fills with adjustable stops/angle, and element shadow color/blur/offsets.
-- Saved appearance presets can be saved from the selected layer and applied to another selected layer in the same design; the implementation is awaiting CI run #40.
+- Saved appearance presets can be saved from the selected layer and applied to another selected layer in the same design; UI implementation is verified in CI run #40. Dedicated codec round-trip coverage is committed and awaiting CI.
 - Photo import normalizes images to JPEG and compresses them below the 10 MB asset limit.
 - Replacing a selected image preserves its layer identity and frame.
 
