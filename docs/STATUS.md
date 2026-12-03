@@ -18,6 +18,12 @@ Last updated: 2026-12-03
 
 ## Implemented
 
+### Undo and redo history
+- Extracted editor history into the `WidgetCore.DesignHistory` value type so history behavior can be unit-tested independently of SwiftUI.
+- History snapshots are value-semantic document copies; duplicate checkpoints are ignored, new edits after undo clear the redo branch, and both stacks are bounded by a configurable limit (default 60, minimum 1).
+- Updated the editor toolbar and undo/redo handlers to use `DesignHistory`, retaining selection cleanup when restoring a document.
+- Added regression tests for undo/redo round trips, branching after undo, duplicate checkpoints, history limits, snapshot isolation, and invalid limits. CI verification pending.
+
 ### Core document model
 - Design validation now also checks document background fills and saved appearance presets. Added regression tests for invalid background colors and invalid saved-style values. Commits `1236003` and `4491257`. These changes were included in successful simulator build #84.
 - Expanded design validation to reject malformed appearance values: invalid six-digit hex colors, negative/non-finite border and shadow dimensions, non-positive/non-finite font sizes, and malformed or unsorted gradient stops. Added duplicate asset-ID detection. Regression tests cover invalid styles, malformed gradients, and duplicate asset identifiers. Included in successful simulator build #84.
