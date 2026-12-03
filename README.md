@@ -7,7 +7,8 @@ Native SwiftUI iOS/iPadOS widget designer with a shared declarative design model
 - Xcode 16 or later with the iOS 17 SDK (the CI currently uses a GitHub-hosted macOS 15 runner)
 - Swift 6
 - XcodeGen
-- An Apple Developer account and correctly configured App IDs, App Groups, and provisioning profiles for device distribution
+
+An Apple Developer account, registered App IDs, App Groups, and provisioning profiles are required for physical-device signing and distribution—not for the unsigned iOS Simulator demo.
 
 ## Core package and tests
 
@@ -17,7 +18,7 @@ Run the core package tests from the repository root:
 swift test
 ```
 
-The current test suite covers document encoding/decoding, legacy image settings, validation, template families and copies, asset-file safety, and the WidgetKit publication document contract.
+The test suite covers document encoding/decoding, legacy image settings, validation, template families and copies, asset-file safety, and the WidgetKit publication document contract.
 
 ## iOS project
 
@@ -28,7 +29,7 @@ xcodegen generate --spec project.yml
 xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The GitHub Actions workflow at `.github/workflows/ios-build.yml` performs package tests, project generation, dependency resolution, and an iOS Simulator build. It uploads the simulator `.app` bundle as the `WidgetStudio-iOS-Simulator-Build` artifact. This artifact is for simulator validation; it is not an installable iPhone/TestFlight package.
+The GitHub Actions workflow at `.github/workflows/ios-build.yml` runs package tests, project generation, dependency resolution, generated and packaged WidgetKit metadata checks, an iPhone Simulator UI smoke test, screenshot export, and demo artifact upload. The uploaded artifact is named `WidgetStudio-Simulator-Demo` and contains simulator build/demo evidence. It is not an installable iPhone/TestFlight package; a simulator app bundle must be run in an iOS Simulator on a Mac.
 
 ## WidgetKit publication
 
@@ -54,6 +55,6 @@ Email confirmation behavior is controlled by the Supabase Auth project settings.
 
 ## Release limitations
 
-A successful simulator build does not establish that the app is ready for App Store release. Device signing, App Group entitlement provisioning, physical-device testing, widget refresh behavior, accessibility review, privacy disclosures, and TestFlight/App Store validation remain outstanding.
+A successful simulator build and UI smoke test do not establish that the app is ready for App Store release. Device signing, App Group entitlement provisioning, physical-device testing, widget refresh behavior, accessibility review, privacy disclosures, and TestFlight/App Store validation remain outstanding.
 
 Monetization can be implemented with StoreKit 2 after the core editor and device experience are validated.
