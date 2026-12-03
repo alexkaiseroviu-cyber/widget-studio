@@ -50,6 +50,16 @@ jobs:
       - name: Build iOS app and widget extension
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Verify WidgetKit extension metadata
+        run: |
+          EXTENSION_PLIST="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/PlugIns/WidgetStudioWidget.appex/Info.plist"
+          EXTENSION_POINT="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXTENSION_PLIST")"
+          if [ "$EXTENSION_POINT" != "com.apple.widgetkit-extension" ]; then
+            echo "Invalid WidgetKit extension point: '$EXTENSION_POINT'"
+            plutil -p "$EXTENSION_PLIST"
+            exit 1
+          fi
+          echo "Verified WidgetKit extension point: $EXTENSION_POINT"
       - name: Run iPhone simulator UI smoke test
         run: |
           SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
