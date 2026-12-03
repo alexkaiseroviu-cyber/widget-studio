@@ -65,6 +65,9 @@ struct WidgetEditorView: View {
                 Button { addText() } label: { Label("Text", systemImage: "textformat") }
                 Button { addShape() } label: { Label("Shape", systemImage: "square") }
                 Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
+                Button { addProgress(kind: .progress) } label: { Label("Progress", systemImage: "chart.bar") }
+                Button { addProgress(kind: .gauge) } label: { Label("Gauge", systemImage: "gauge") }
+                Button { addCountdown() } label: { Label("Countdown", systemImage: "timer") }
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                     if importingPhoto { ProgressView() }
                     else { Label(photoButtonTitle, systemImage: "photo.badge.plus") }
@@ -119,8 +122,17 @@ struct WidgetEditorView: View {
                 Spacer()
                 Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(.cyan)
             }
-            if element.kind == .text || element.kind == .countdown {
+            if element.kind == .text {
                 TextField("Content", text: binding(for: index, keyPath: \.content)).textFieldStyle(.roundedBorder)
+            }
+            if element.kind == .progress || element.kind == .gauge {
+                TextField("Value (0–100)", text: binding(for: index, keyPath: \.content))
+                    .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                Text("Enter 0–1, 0–100, or a percentage.").font(.caption2).foregroundStyle(.secondary)
+            }
+            if element.kind == .countdown {
+                DatePicker("Target", selection: countdownDateBinding(for: index), displayedComponents: [.date, .hourAndMinute])
+                Text("The widget timer updates automatically.").font(.caption2).foregroundStyle(.secondary)
             }
             if element.kind == .image {
                 Picker("Image fit", selection: imageModeBinding(for: index)) {
@@ -294,6 +306,33 @@ struct WidgetEditorView: View {
         document.elements.append(item); selectedID = item.id; commitAndSave()
     }
 
+    private func addProgress(kind: ElementKind) {
+        checkpoint()
+        let item = DesignElement(kind: kind, frame: .init(x: 0.2, y: 0.42, width: 0.6, height: 0.16),
+                                 content: "0.65", style: ElementStyle(foregroundHex: "#38D9FF"))
+        document.elements.append(item); selectedID = item.id; commitAndSave()
+    }
+
+    private func addCountdown() {
+        checkpoint()
+        let target = Date.now.addingTimeInterval(86_400)
+        let item = DesignElement(kind: .countdown, frame: .init(x: 0.12, y: 0.38, width: 0.76, height: 0.22),
+                                 content: WidgetElementValue.countdownContent(for: target),
+                                 style: ElementStyle(foregroundHex: "#FFFFFF", fontSize: 20, fontWeight: "semibold"))
+        document.elements.append(item); selectedID = item.id; commitAndSave()
+    }
+
+    private func countdownDateBinding(for index: Int) -> Binding<Date> {
+        Binding(
+            get: { WidgetElementValue.countdownDate(document.elements[index].content) ?? Date.now.addingTimeInterval(86_400) },
+            set: { value in
+                checkpoint()
+                document.elements[index].content = WidgetElementValue.countdownContent(for: value)
+                commitAndSave()
+            }
+        )
+    }
+
     private func toggleVisibility(_ id: UUID) {
         guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
         checkpoint(); document.elements[index].isVisible.toggle(); commitAndSave()
@@ -446,9 +485,19 @@ private struct WidgetCanvas: View {
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderHex == nil ? 0 : 1), lineWidth: element.style.borderWidth))
         case .symbol:
             Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
-        case .progress, .gauge: ProgressView(value: 0.65).tint(Color(hex: element.style.foregroundHex ?? "#38D9FF"))
+        case .progress:
+            ProgressView(value: WidgetElementValue.progress(element.content))
+                .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF")).progressViewStyle(.linear)
+        case .gauge:
+            ProgressView(value: WidgetElementValue.progress(element.content))
+                .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF")).progressViewStyle(.circular)
         case .battery: Label("72%", systemImage: "battery.75percent").foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
-        case .countdown: Text(element.content.isEmpty ? "Countdown" : element.content).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+        case .countdown:
+            if let target = WidgetElementValue.countdownDate(element.content) {
+                Text(target, style: .timer).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+            } else {
+                Text("Set countdown date").foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
+            }
         case .clock: Text(Date.now, style: .time).font(.title.bold()).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
         case .date: Text(Date.now, style: .date).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
         case .divider: Rectangle().fill(Color(hex: element.style.foregroundHex ?? "#FFFFFF"))
