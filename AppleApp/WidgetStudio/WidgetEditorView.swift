@@ -31,7 +31,7 @@ struct WidgetEditorView: View {
                     editorToolbar
                     // Keep global canvas styling above the large preview so it is
                     // immediately discoverable and does not require scrolling past it.
-                    backgroundInspector(availableWidth: max(0, viewport.size.width - 32))
+                    backgroundInspector(availableWidth: max(0, min(viewport.size.width, UIScreen.main.bounds.width) - 32))
                     WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                         .aspectRatio(canvasAspect, contentMode: .fit)
                         .frame(maxWidth: 520)
@@ -418,10 +418,11 @@ struct WidgetEditorView: View {
         let controlWidth = max(0, availableWidth - 36)
         return VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            VStack(spacing: 8) {
-                backgroundModeButton("Solid", isGradient: false, width: controlWidth)
-                backgroundModeButton("Gradient", isGradient: true, width: controlWidth)
+            HStack(spacing: 10) {
+                backgroundModeButton("Solid", isGradient: false)
+                backgroundModeButton("Gradient", isGradient: true)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
@@ -457,17 +458,17 @@ struct WidgetEditorView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func backgroundModeButton(_ title: String, isGradient: Bool, width: CGFloat) -> some View {
+    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
         let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
         return Button {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(width: width)
-                .frame(minHeight: 44)
+                .frame(minWidth: 92, minHeight: 44)
+                .fixedSize(horizontal: true, vertical: false)
                 .contentShape(Rectangle())
         }
-        .frame(width: width)
+        .fixedSize(horizontal: true, vertical: false)
         .buttonStyle(.bordered)
         .tint(isSelected ? .accentColor : .secondary)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
