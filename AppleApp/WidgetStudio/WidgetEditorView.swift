@@ -138,7 +138,7 @@ struct WidgetEditorView: View {
                     Text("Gradient").tag(true)
                 }
                 .pickerStyle(.segmented)
-                if case .linearGradient = element.style.fill {
+                if case .some(.linearGradient(_, _)) = element.style.fill {
                     ColorPicker("Start", selection: shapeGradientStopBinding(for: index, stop: 0))
                     ColorPicker("End", selection: shapeGradientStopBinding(for: index, stop: 1))
                     HStack {
@@ -352,7 +352,7 @@ struct WidgetEditorView: View {
 
     private func shapeGradientModeBinding(for index: Int) -> Binding<Bool> {
         Binding(
-            get: { if case .linearGradient = document.elements[index].style.fill { return true }; return false },
+            get: { if case .some(.linearGradient(_, _)) = document.elements[index].style.fill { return true }; return false },
             set: { enabled in
                 checkpoint()
                 if enabled {
@@ -370,7 +370,7 @@ struct WidgetEditorView: View {
     }
 
     private func shapeGradientStopHex(for index: Int, stop: Int) -> String {
-        if case .linearGradient(let stops, _) = document.elements[index].style.fill,
+        if case .some(.linearGradient(let stops, _)) = document.elements[index].style.fill,
            stops.indices.contains(stop) { return stops[stop].hex }
         return document.elements[index].style.foregroundHex ?? "#4C6FFF"
     }
@@ -380,7 +380,7 @@ struct WidgetEditorView: View {
             get: { Color(hex: shapeGradientStopHex(for: index, stop: stop)) },
             set: { color in
                 checkpoint()
-                if case .linearGradient(var stops, let angle) = document.elements[index].style.fill {
+                if case .some(.linearGradient(var stops, let angle)) = document.elements[index].style.fill {
                     while stops.count <= stop { stops.append(GradientStop(location: Double(stops.count), hex: "#4C6FFF")) }
                     stops[stop].hex = Self.hexString(from: color)
                     document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: angle)
@@ -392,10 +392,10 @@ struct WidgetEditorView: View {
 
     private func shapeGradientAngleBinding(for index: Int) -> Binding<Double> {
         Binding(
-            get: { if case .linearGradient(_, let angle) = document.elements[index].style.fill { return angle }; return 0 },
+            get: { if case .some(.linearGradient(_, let angle)) = document.elements[index].style.fill { return angle }; return 0 },
             set: { value in
                 checkpoint()
-                if case .linearGradient(let stops, _) = document.elements[index].style.fill {
+                if case .some(.linearGradient(let stops, _)) = document.elements[index].style.fill {
                     document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: value)
                     commitAndSave()
                 }
