@@ -27,7 +27,7 @@ struct WidgetEditorView: View {
     var body: some View {
         VStack(spacing: 12) {
             editorToolbar
-            WidgetCanvas(document: $document, selectedID: $selectedID, onGestureBegin: checkpoint)
+            WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                 .aspectRatio(canvasAspect, contentMode: .fit)
                 .frame(maxWidth: 520)
                 .padding(.horizontal)
@@ -82,6 +82,23 @@ struct WidgetEditorView: View {
                     else { Label(photoButtonTitle, systemImage: "photo.badge.plus") }
                 }.disabled(importingPhoto)
                 Divider().frame(height: 24)
+                Menu {
+                    Picker("Widget family", selection: Binding(
+                        get: { document.family },
+                        set: { family in
+                            checkpoint()
+                            document.family = family
+                            commitAndSave()
+                        }
+                    )) {
+                        ForEach(WidgetFamily.allCases, id: \.rawValue) { family in
+                            Text(family.displayName).tag(family)
+                        }
+                    }
+                } label: {
+                    Label("Preview: \\(document.family.displayName)", systemImage: "rectangle.on.rectangle")
+                }
+                .buttonStyle(.bordered)
                 Button { showingLayers.toggle() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
                 Button { showingInspector.toggle() } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
             }
@@ -580,6 +597,13 @@ struct WidgetEditorView: View {
         }
     }
 
+    private var canvasCornerRadius: CGFloat {
+        switch document.family {
+        case .systemSmall, .systemMedium, .systemLarge: 20
+        case .systemExtraLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular: 12
+        }
+    }
+
     private func checkpoint() {
         history.checkpoint(document)
     }
@@ -805,9 +829,24 @@ struct WidgetEditorView: View {
     }
 }
 
+private extension WidgetFamily {
+    var displayName: String {
+        switch self {
+        case .systemSmall: "Small"
+        case .systemMedium: "Medium"
+        case .systemLarge: "Large"
+        case .systemExtraLarge: "Extra Large"
+        case .accessoryInline: "Lock Screen Inline"
+        case .accessoryCircular: "Lock Screen Circular"
+        case .accessoryRectangular: "Lock Screen Rectangular"
+        }
+    }
+}
+
 private struct WidgetCanvas: View {
     @Binding var document: WidgetDesignDocument
     @Binding var selectedID: UUID?
+    let cornerRadius: CGFloat
     let onGestureBegin: () -> Void
     @State private var activeGestureID: UUID?
     @State private var gestureStartFrames: [UUID: NormalizedRect] = [:]
@@ -820,8 +859,8 @@ private struct WidgetCanvas: View {
                     if element.isVisible { layer(element, canvasSize: geometry.size) }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.12), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(.white.opacity(0.12), lineWidth: 1))
             .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
         }
     }
