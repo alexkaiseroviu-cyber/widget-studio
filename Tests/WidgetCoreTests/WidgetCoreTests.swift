@@ -13,6 +13,24 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertTrue(DesignValidator.validate(restored).isEmpty)
     }
 
+    func testGradientBackgroundAndShapeFillRoundTrip() throws {
+        let background = FillStyle.linearGradient(stops: [
+            GradientStop(location: 0, hex: "#102030"),
+            GradientStop(location: 1, hex: "#AABBCC")
+        ], angleDegrees: 135)
+        let shapeFill = FillStyle.linearGradient(stops: [
+            GradientStop(location: 0, hex: "#FF0000"),
+            GradientStop(location: 1, hex: "#0000FF")
+        ], angleDegrees: 45)
+        let shape = DesignElement(kind: .shape,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8),
+            style: ElementStyle(fill: shapeFill))
+        let document = WidgetDesignDocument(name: "Gradient", background: background, elements: [shape])
+        let restored = try DesignDocumentCodec.decode(DesignDocumentCodec.encode(document))
+        XCTAssertEqual(restored.background, background)
+        XCTAssertEqual(restored.elements.first?.style.fill, shapeFill)
+    }
+
     func testWidgetPublicationRoundTripUsesSharedDocumentContract() throws {
         let document = WidgetDesignDocument(name: "Published", family: .systemMedium,
             elements: [DesignElement(kind: .text, frame: .init(x: 0.1, y: 0.2, width: 0.7, height: 0.3), content: "Live")])
