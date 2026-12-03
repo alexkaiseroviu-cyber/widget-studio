@@ -31,6 +31,35 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(restored.elements.first?.style.shadowY, 7)
     }
 
+    func testSavedAppearancePresetsPersistAcrossDocumentRoundTrip() throws {
+        let style = ElementStyle(
+            fill: .linearGradient(stops: [
+                GradientStop(location: 0, hex: "#112233"),
+                GradientStop(location: 1, hex: "#AABBCC")
+            ], angleDegrees: 225),
+            foregroundHex: "#F0F0F0",
+            borderHex: "#334455",
+            borderWidth: 2,
+            cornerRadius: 14,
+            opacity: 0.85,
+            shadowHex: "#000000",
+            shadowRadius: 8,
+            shadowX: 2,
+            shadowY: 4,
+            fontSize: 22,
+            fontWeight: "semibold",
+            fontDesign: "rounded"
+        )
+        let preset = SavedStyle(name: "Glass", style: style)
+        let document = WidgetDesignDocument(name: "Saved styles", savedStyles: [preset])
+
+        let restored = try DesignDocumentCodec.decode(DesignDocumentCodec.encode(document))
+
+        XCTAssertEqual(restored.savedStyles, [preset])
+        XCTAssertEqual(restored.savedStyles.first?.name, "Glass")
+        XCTAssertEqual(restored.savedStyles.first?.style, style)
+    }
+
     func testGradientBackgroundAndShapeFillRoundTrip() throws {
         let background = FillStyle.linearGradient(stops: [
             GradientStop(location: 0, hex: "#102030"),
