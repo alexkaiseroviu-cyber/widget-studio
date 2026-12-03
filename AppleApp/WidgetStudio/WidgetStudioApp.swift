@@ -162,14 +162,19 @@ final class DesignStore {
     /// Uses every persisted design plus the document currently published to WidgetKit.
     /// Any failed decode aborts cleanup rather than risking deletion of a live image.
     private func performLocalAssetCleanup() {
-        guard !isEditorActive, let assetStore,
+        guard !isEditorActive, let assetStore, let sharedDefaults,
               let savedData = UserDefaults.standard.data(forKey: key),
               let savedDesigns = try? JSONDecoder().decode([WidgetDesignDocument].self, from: savedData) else { return }
 
         var referenceDocuments = savedDesigns
-        if let publishedData = sharedDefaults?.data(forKey: WidgetPublication.defaultsKey) {
+        if let publishedData = sharedDefaults.data(forKey: WidgetPublication.defaultsKey) {
             guard let published = try? WidgetPublication.decode(publishedData) else { return }
             referenceDocuments.append(published)
+        }
+        // Unresolved conflicts persist three independently selectable versions.
+        // Their images must remain available until the conflict is resolved.
+        for conflict in syncConflicts {
+            referenceDocuments.append(contentsOf: [conflict.baseline, conflict.local, conflict.remote])
         }
         let referencedFileNames = Set(referenceDocuments.flatMap { $0.assets.map(\.fileName) })
         let cutoff = Date().addingTimeInterval(-7 * 24 * 60 * 60)
