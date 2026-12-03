@@ -916,7 +916,7 @@ private struct WidgetCanvas: View {
         let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
         switch element.kind {
         case .text:
-            Text(element.content).font(.system(size: min(max(element.style.fontSize, 8), 48), weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.45).lineLimit(4)
+            Text(element.content).font(.system(size: element.style.resolvedFontSize, weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.45).lineLimit(4)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(shapeFill(element.style))
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))
