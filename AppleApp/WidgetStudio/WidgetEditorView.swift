@@ -419,11 +419,21 @@ struct WidgetEditorView: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
-                HStack {
-                    ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
-                    Spacer()
-                    ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Start").font(.caption)
+                        ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("End").font(.caption)
+                        ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
+                .frame(maxWidth: .infinity)
                 HStack {
                     Text("Angle").font(.caption)
                     Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
@@ -438,8 +448,8 @@ struct WidgetEditorView: View {
         }
         // The vertical ScrollView can otherwise size this inspector to the
         // segmented picker's intrinsic width. Pin it to the viewport first.
-        .containerRelativeFrame(.horizontal)
         .padding(.horizontal, 18)
+        .containerRelativeFrame(.horizontal)
     }
 
     private var backgroundGradientModeBinding: Binding<Bool> {
