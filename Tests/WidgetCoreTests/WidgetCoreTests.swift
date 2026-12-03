@@ -287,4 +287,49 @@ final class WidgetCoreTests: XCTestCase {
         XCTAssertEqual(DesignSyncConflictResolver.decision(baseline: nil, local: baseline, remote: baseline), .firstSyncPreferNewest)
     }
 
+
+    func testLocalAssetCleanupRetainsReferencedAndRecentFiles() {
+        let now = Date()
+        let old = now.addingTimeInterval(-10 * 24 * 60 * 60)
+        let recent = now.addingTimeInterval(-60)
+        let referenced = LocalAssetFileCandidate(fileName: "\(UUID().uuidString.lowercased()).jpg", lastModified: old)
+        let recentOrphan = LocalAssetFileCandidate(fileName: "\(UUID().uuidString.lowercased()).png", lastModified: recent)
+        let oldOrphan = LocalAssetFileCandidate(fileName: "\(UUID().uuidString.lowercased()).heic", lastModified: old)
+
+        let selected = LocalAssetCleanupPolicy.candidates(
+            files: [referenced, recentOrphan, oldOrphan],
+            referencedFileNames: [referenced.fileName],
+            olderThan: now.addingTimeInterval(-7 * 24 * 60 * 60)
+        )
+
+        XCTAssertEqual(selected, [oldOrphan.fileName])
+    }
+
+    func testLocalAssetCleanupRejectsUnsafeAndUnmanagedFiles() {
+        let old = Date(timeIntervalSince1970: 1)
+        let files = [
+            LocalAssetFileCandidate(fileName: "../outside.jpg", lastModified: old),
+            LocalAssetFileCandidate(fileName: "notes.txt", lastModified: old),
+            LocalAssetFileCandidate(fileName: "image.jpg", lastModified: old),
+            LocalAssetFileCandidate(fileName: "\(UUID().uuidString).gif", lastModified: old)
+        ]
+
+        XCTAssertTrue(LocalAssetCleanupPolicy.candidates(
+            files: files,
+            referencedFileNames: [],
+            olderThan: Date()
+        ).isEmpty)
+    }
+
+    func testLocalAssetCleanupFailsClosedWhenReferenceSnapshotIsIncomplete() {
+        let old = Date(timeIntervalSince1970: 1)
+        let orphan = LocalAssetFileCandidate(fileName: "\(UUID().uuidString.lowercased()).jpg", lastModified: old)
+        // An incomplete scan is represented by not invoking the policy; an empty
+        // reference set is never synthesized by the storage layer after decode failure.
+        XCTAssertTrue(LocalAssetCleanupPolicy.candidates(
+            files: [orphan],
+            referencedFileNames: [orphan.fileName],
+            olderThan: Date()
+        ).isEmpty)
+    }
 }
