@@ -877,7 +877,13 @@ private struct WidgetCanvas: View {
         case .gauge:
             ProgressView(value: WidgetElementValue.progress(element.content))
                 .tint(foreground).progressViewStyle(.circular)
-        case .battery: Label("72%", systemImage: "battery.75percent").foregroundStyle(foreground)
+        case .battery:
+            let level = UIDevice.current.batteryLevel
+            if level >= 0 {
+                Label("\(Int((level * 100).rounded()))%", systemImage: "battery.75percent").foregroundStyle(foreground)
+            } else {
+                Label("Open app to update", systemImage: "battery.0percent").foregroundStyle(foreground)
+            }
         case .countdown:
             if let target = WidgetElementValue.countdownDate(element.content) {
                 Text(target, style: .timer).foregroundStyle(foreground)
