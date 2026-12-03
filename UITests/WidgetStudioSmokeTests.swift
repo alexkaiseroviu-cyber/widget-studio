@@ -31,8 +31,31 @@ final class WidgetStudioSmokeTests: XCTestCase {
         let backgroundHeading = app.staticTexts["CANVAS BACKGROUND"]
         XCTAssertTrue(backgroundHeading.waitForExistence(timeout: 5), "The canvas background controls should exist below the canvas.")
         attachScreenshot(of: app, named: "02-widget-editor-top")
-        editorScrollView.swipeUp()
-        XCTAssertTrue(backgroundHeading.isHittable, "The canvas background controls should be reachable by scrolling.")
+        let backgroundPicker = app.segmentedControls["background-fill-picker"]
+        XCTAssertTrue(backgroundPicker.waitForExistence(timeout: 5), "The canvas background fill control should exist.")
+
+        // The canvas may be taller than the visible screen. Keep scrolling until
+        // both the heading and the complete control are inside the app viewport.
+        for _ in 0..<12 {
+            let pickerFrame = backgroundPicker.frame
+            let headingFrame = backgroundHeading.frame
+            if backgroundPicker.isHittable,
+               editorScrollView.frame.contains(pickerFrame),
+               editorScrollView.frame.contains(headingFrame),
+               app.frame.contains(pickerFrame),
+               app.frame.contains(headingFrame) {
+                break
+            }
+            editorScrollView.swipeUp()
+        }
+
+        XCTAssertTrue(backgroundHeading.isHittable, "The canvas background heading should be reachable by scrolling.")
+        XCTAssertTrue(backgroundPicker.isHittable, "The canvas background fill control should be visible and interactive after scrolling.")
+        XCTAssertTrue(editorScrollView.frame.contains(backgroundHeading.frame), "The full background heading should be inside the visible scroll viewport.")
+        XCTAssertTrue(editorScrollView.frame.contains(backgroundPicker.frame), "The full background control should be inside the visible scroll viewport.")
+        XCTAssertTrue(app.frame.contains(backgroundHeading.frame), "The background heading should be inside the app's visible screen.")
+        XCTAssertTrue(app.frame.contains(backgroundPicker.frame), "The background control should be inside the app's visible screen.")
+        backgroundPicker.tap()
         attachScreenshot(of: app, named: "03-widget-editor-scrolled")
     }
 

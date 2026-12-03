@@ -411,6 +411,7 @@ struct WidgetEditorView: View {
                 Text("Gradient").tag(true)
             }
             .pickerStyle(.segmented)
+            .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
                 HStack {
                     ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
