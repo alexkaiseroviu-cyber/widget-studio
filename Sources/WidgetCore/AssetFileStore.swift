@@ -18,14 +18,23 @@ public struct AssetFileStore: Sendable {
     public func importData(_ data: Data, mimeType: String, id: UUID = UUID()) throws -> AssetReference {
         guard !data.isEmpty else { throw AssetFileStoreError.emptyData }
         guard data.count <= Self.maximumAssetBytes else { throw AssetFileStoreError.fileTooLarge(data.count) }
-        let normalizedType = mimeType.lowercased()
+        let normalizedType: String
         let ext: String
-        switch normalizedType {
-        case "image/jpeg", "image/jpg": ext = "jpg"
-        case "image/png": ext = "png"
-        case "image/heic": ext = "heic"
-        case "image/webp": ext = "webp"
-        default: throw AssetFileStoreError.unsupportedMIMEType(mimeType)
+        switch mimeType.lowercased() {
+        case "image/jpeg", "image/jpg":
+            ext = "jpg"
+            normalizedType = "image/jpeg"
+        case "image/png":
+            ext = "png"
+            normalizedType = "image/png"
+        case "image/heic":
+            ext = "heic"
+            normalizedType = "image/heic"
+        case "image/webp":
+            ext = "webp"
+            normalizedType = "image/webp"
+        default:
+            throw AssetFileStoreError.unsupportedMIMEType(mimeType)
         }
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         let fileName = "\(id.uuidString.lowercased()).\(ext)"
