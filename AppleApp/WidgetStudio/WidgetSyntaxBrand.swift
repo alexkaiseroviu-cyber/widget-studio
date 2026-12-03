@@ -4,7 +4,7 @@ import CoreText
 /// Registers the bundled SIL Open Font License display face used only by the product name.
 enum WidgetSyntaxFont {
     static func register() {
-        guard let data = Data(base64Encoded: encodedFont),
+        guard let data = Data(base64Encoded: encodedFont, options: .ignoreUnknownCharacters),
               let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
         let url = caches.appendingPathComponent("Oxanium[wght].ttf")
         do {
@@ -17,7 +17,8 @@ enum WidgetSyntaxFont {
             assertionFailure("Unable to register Widget Syntax display font: \(error)")
         }
     }
-    private static let encodedFont = "AAEAAAAYAQAABACARFNJRwAAAAEAAKoIAAAACEdERUa1y/IoAABmBAAAAJRH
+    private static let encodedFont = """
+AAEAAAAYAQAABACARFNJRwAAAAEAAKoIAAAACEdERUa1y/IoAABmBAAAAJRH
 UE9TG8FEogAAZpgAAA9WR1NVQiErJAkAAHXwAAABvEhWQVLZyaT8AAB3rAAA
 AfBPUy8yUk44HQAAAggAAABgU1RBVIB/eZ0AAHmcAAAAgmF2YXKNrKABAAB6
 IAAAACpjbWFwlmPvcQAACEQAAAPaY3ZhckAXoJcAAHpMAAAAEmN2dCAEFQza
