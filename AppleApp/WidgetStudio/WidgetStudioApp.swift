@@ -3,11 +3,49 @@ import Observation
 import WidgetCore
 import WidgetKit
 import UIKit
+import BackgroundTasks
 
 @main
 struct WidgetStudioApp: App {
-    @State private var store = DesignStore()
+    private static let backgroundRefreshIdentifier = "com.example.widgetstudio.refresh"
+    @State private var store: DesignStore
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let store = DesignStore()
+        _store = State(initialValue: store)
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: Self.backgroundRefreshIdentifier,
+            using: nil
+        ) { task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            refreshTask.expirationHandler = {
+                refreshTask.setTaskCompleted(success: false)
+            }
+            Task { @MainActor in
+                if await store.cloudSessionAvailable() {
+                    await store.syncCloud()
+                }
+                let succeeded = store.cloudMessage?.hasPrefix("Synced ") == true
+                refreshTask.setTaskCompleted(success: succeeded)
+                Self.scheduleBackgroundRefresh()
+            }
+        }
+        Self.scheduleBackgroundRefresh()
+    }
+
+    private static func scheduleBackgroundRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: backgroundRefreshIdentifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            // iOS may reject or defer refresh requests based on system policy.
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +57,8 @@ struct WidgetStudioApp: App {
                     if phase == .active {
                         store.refreshBatterySnapshot()
                         store.scheduleAutomaticSync()
+                    } else if phase == .background {
+                        Self.scheduleBackgroundRefresh()
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
@@ -158,6 +198,10 @@ final class DesignStore {
             guard !Task.isCancelled, let self, await self.cloud.hasSession() else { return }
             await self.syncCloud()
         }
+    }
+
+    func cloudSessionAvailable() async -> Bool {
+        await cloud.hasSession()
     }
 
     func syncCloud() async {
