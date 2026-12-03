@@ -50,6 +50,43 @@ struct CloudDesignRepository {
             data: data,
             options: FileOptions(contentType: asset.mimeType, upsert: true)
         )
+        let metadata = CloudAssetRecord(
+            id: asset.id,
+            userID: userID,
+            storagePath: path,
+            mimeType: asset.mimeType,
+            byteCount: asset.byteCount,
+            createdAt: .now
+        )
+        try await client.from("assets").upsert(metadata, onConflict: "id").execute()
+    }
+
+    func deleteDesign(_ designID: UUID) async throws {
+        try await client.from("designs")
+            .delete()
+            .eq("id", value: designID)
+            .execute()
+    }
+
+    /// Removes only old, owner-scoped metadata records whose paths are not
+    /// referenced by any design known to this synchronization pass.
+    /// Objects are removed through the Storage API, never direct SQL.
+    func collectUnusedAssets(referencedPaths: Set<String>, olderThan cutoff: Date) async throws -> Int {
+        let records: [CloudAssetRecord] = try await client.from("assets")
+            .select()
+            .order("created_at", ascending: true)
+            .execute()
+            .value
+        var removedCount = 0
+        for record in records where record.createdAt < cutoff && !referencedPaths.contains(record.storagePath) {
+            try await client.storage.from("widget-assets").remove(paths: [record.storagePath])
+            try await client.from("assets")
+                .delete()
+                .eq("id", value: record.id)
+                .execute()
+            removedCount += 1
+        }
+        return removedCount
     }
 
     func downloadAsset(_ asset: AssetReference) async throws -> Data {
@@ -116,5 +153,23 @@ struct CloudDesignDeletionRecord: Codable, Sendable {
         case designID = "design_id"
         case userID = "user_id"
         case deletedAt = "deleted_at"
+    }
+}
+
+private struct CloudAssetRecord: Codable, Sendable {
+    let id: UUID
+    let userID: UUID
+    let storagePath: String
+    let mimeType: String
+    let byteCount: Int
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case userID = "user_id"
+        case storagePath = "storage_path"
+        case mimeType = "mime_type"
+        case byteCount = "byte_count"
+        case createdAt = "created_at"
     }
 }
