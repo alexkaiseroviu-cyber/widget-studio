@@ -368,4 +368,41 @@ final class WidgetCoreTests: XCTestCase {
             olderThan: Date()
         ).isEmpty)
     }
+
+    func testValidatedCodecAcceptsValidDocumentAndRoundTrips() throws {
+        let asset = AssetReference(fileName: "\(UUID().uuidString.lowercased()).jpg",
+                                   mimeType: "image/jpeg", byteCount: 1024)
+        let element = DesignElement(kind: .image,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.8),
+            assetID: asset.id)
+        let document = WidgetDesignDocument(name: "Validated import", elements: [element], assets: [asset])
+
+        let data = try DesignDocumentCodec.encodeValidated(document)
+        XCTAssertEqual(try DesignDocumentCodec.decodeValidated(data), document)
+    }
+
+    func testValidatedCodecRejectsInvalidDocumentOnImport() throws {
+        let element = DesignElement(kind: .text,
+            frame: .init(x: 0.9, y: 0.1, width: 0.4, height: 0.2))
+        let invalid = WidgetDesignDocument(name: "Invalid import", elements: [element])
+        let data = try DesignDocumentCodec.encode(invalid)
+
+        XCTAssertThrowsError(try DesignDocumentCodec.decodeValidated(data)) { error in
+            guard case DesignDocumentCodecError.invalidDocument(let issues) = error else {
+                return XCTFail("Expected invalidDocument error, got: \\(error)")
+            }
+            XCTAssertTrue(issues.contains(.frameOutsideCanvas(element.id)))
+        }
+    }
+
+    func testValidatedCodecRejectsInvalidDocumentOnExport() {
+        var style = ElementStyle()
+        style.fontSize = .nan
+        let element = DesignElement(kind: .text,
+            frame: .init(x: 0.1, y: 0.1, width: 0.8, height: 0.3), style: style)
+        let invalid = WidgetDesignDocument(name: "Invalid export", elements: [element])
+
+        XCTAssertThrowsError(try DesignDocumentCodec.encodeValidated(invalid))
+    }
+
 }
