@@ -53,6 +53,15 @@ private struct WidgetStudioWidgetView: View {
         }
     }
 
+    private var widgetCornerRadius: CGFloat {
+        switch family {
+        case .systemSmall, .systemMedium, .systemLarge:
+            CGFloat(WidgetCore.WidgetFamily.systemSmall.previewCornerRadius)
+        default:
+            CGFloat(WidgetCore.WidgetFamily.systemExtraLarge.previewCornerRadius)
+        }
+    }
+
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "square.grid.2x2.fill").font(.title2)
@@ -77,7 +86,7 @@ private struct WidgetStudioWidgetView: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: family == .systemSmall || family == .systemMedium || family == .systemLarge ? 20 : 12))
+        .clipShape(RoundedRectangle(cornerRadius: widgetCornerRadius))
     }
 
     @ViewBuilder private func background(for fill: WidgetCore.FillStyle) -> some View {
