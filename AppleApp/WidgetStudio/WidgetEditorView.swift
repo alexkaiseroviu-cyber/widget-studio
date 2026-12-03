@@ -411,11 +411,15 @@ struct WidgetEditorView: View {
             // Use two flexible buttons instead of a segmented Picker. SwiftUI's
             // segmented control can retain an intrinsic width larger than the
             // editor viewport (especially with accessibility text sizing).
-            HStack(spacing: 8) {
-                backgroundModeButton("Solid", isGradient: false)
-                backgroundModeButton("Gradient", isGradient: true)
+            GeometryReader { geometry in
+                HStack(spacing: 8) {
+                    backgroundModeButton("Solid", isGradient: false)
+                        .frame(width: max(0, (geometry.size.width - 8) / 2))
+                    backgroundModeButton("Gradient", isGradient: true)
+                        .frame(width: max(0, (geometry.size.width - 8) / 2))
+                }
             }
-            .frame(maxWidth: .infinity)
+            .frame(height: 52)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
