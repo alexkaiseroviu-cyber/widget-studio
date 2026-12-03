@@ -34,6 +34,10 @@ final class DesignStore {
     private let key = "widgetstudio.designs.v1"
     private let deletionKey = "widgetstudio.deleted-designs.v1"
     private var deletedDesigns: [String: Date] = [:]
+    private let baselineKey = "widgetstudio.synced-design-baselines.v1"
+    private let conflictsKey = "widgetstudio.sync-conflicts.v1"
+    private var syncedBaselines: [String: WidgetDesignDocument] = [:]
+    var syncConflicts: [DesignSyncConflictRecord] = []
     private let sharedDefaults = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier)
     private let cloud = CloudDesignRepository()
     private var assetStore: AssetFileStore? {
@@ -67,9 +71,26 @@ final class DesignStore {
            let decodedDeletions = try? JSONDecoder().decode([String: Date].self, from: deletionData) {
             deletedDesigns = decodedDeletions
         }
+        if let data = UserDefaults.standard.data(forKey: baselineKey),
+           let decoded = try? JSONDecoder().decode([String: WidgetDesignDocument].self, from: data) {
+            syncedBaselines = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: conflictsKey),
+           let decoded = try? JSONDecoder().decode([DesignSyncConflictRecord].self, from: data) {
+            syncConflicts = decoded
+        }
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return }
         designs = decoded.filter { deletedDesigns[$0.id.uuidString] == nil }
+    }
+
+    private func saveSyncState() {
+        if let data = try? JSONEncoder().encode(syncedBaselines) {
+            UserDefaults.standard.set(data, forKey: baselineKey)
+        }
+        if let data = try? JSONEncoder().encode(syncConflicts) {
+            UserDefaults.standard.set(data, forKey: conflictsKey)
+        }
     }
 
     private func saveDeletions() {
@@ -139,8 +160,30 @@ final class DesignStore {
 
             let remoteBeforeSync = try await cloud.fetchAll()
             let remoteByID = Dictionary(uniqueKeysWithValues: remoteBeforeSync.map { ($0.id, $0) })
+            var conflictedIDs = Set(syncConflicts.map(\.designID))
+
             for local in designs where deletedDesigns[local.id.uuidString] == nil {
-                if let remote = remoteByID[local.id], remote.updatedAt >= local.updatedAt { continue }
+                let idKey = local.id.uuidString
+                guard !conflictedIDs.contains(local.id) else { continue }
+                if let remote = remoteByID[local.id] {
+                    let baseline = syncedBaselines[idKey]
+                    if let baseline {
+                        switch DesignSyncConflictResolver.decision(baseline: baseline, local: local, remote: remote) {
+                        case .conflict:
+                            syncConflicts.append(DesignSyncConflictRecord(designID: local.id, baseline: baseline, local: local, remote: remote))
+                            conflictedIDs.insert(local.id)
+                            continue
+                        case .useRemote, .unchanged, .identicalChanges:
+                            continue
+                        case .useLocal:
+                            break
+                        case .firstSyncPreferNewest:
+                            if remote.updatedAt >= local.updatedAt { continue }
+                        }
+                    } else if remote.updatedAt >= local.updatedAt {
+                        continue
+                    }
+                }
                 if let assetStore {
                     for asset in local.assets {
                         try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
@@ -148,13 +191,14 @@ final class DesignStore {
                 }
                 try await cloud.save(local)
             }
+            saveSyncState()
 
             let remoteAfterSync = try await cloud.fetchAll()
             var merged = Dictionary(uniqueKeysWithValues: designs
                 .filter { deletedDesigns[$0.id.uuidString] == nil }
                 .map { ($0.id, $0) })
             if let assetStore {
-                for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil {
+                for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil && !conflictedIDs.contains(remote.id) {
                     for asset in remote.assets {
                         if (try? assetStore.data(for: asset)) == nil {
                             let bytes = try await cloud.downloadAsset(asset)
@@ -164,11 +208,33 @@ final class DesignStore {
                 }
             }
             for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil {
-                if let local = merged[remote.id], local.updatedAt > remote.updatedAt { continue }
-                merged[remote.id] = remote
+                if conflictedIDs.contains(remote.id) { continue }
+                if let local = merged[remote.id] {
+                    if let baseline = syncedBaselines[remote.id.uuidString] {
+                        switch DesignSyncConflictResolver.decision(baseline: baseline, local: local, remote: remote) {
+                        case .useLocal:
+                            merged[remote.id] = local
+                            syncedBaselines[remote.id.uuidString] = local
+                        case .conflict:
+                            syncConflicts.append(DesignSyncConflictRecord(designID: local.id, baseline: baseline, local: local, remote: remote))
+                            conflictedIDs.insert(local.id)
+                        case .useRemote, .unchanged, .identicalChanges, .firstSyncPreferNewest:
+                            merged[remote.id] = remote
+                            syncedBaselines[remote.id.uuidString] = remote
+                        }
+                    } else {
+                        let chosen = local.updatedAt > remote.updatedAt ? local : remote
+                        merged[remote.id] = chosen
+                        syncedBaselines[remote.id.uuidString] = chosen
+                    }
+                } else {
+                    merged[remote.id] = remote
+                    syncedBaselines[remote.id.uuidString] = remote
+                }
             }
             designs = merged.values.sorted { $0.updatedAt > $1.updatedAt }
             save()
+            saveSyncState()
             if let latest = designs.first {
                 publish(latest)
             } else {
@@ -180,6 +246,74 @@ final class DesignStore {
             cloudMessage = error.localizedDescription
         }
     }
+
+    func keepLocalVersion(for id: UUID) async {
+        guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
+        do {
+            if let assetStore {
+                for asset in conflict.local.assets {
+                    try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
+                }
+            }
+            try await cloud.save(conflict.local)
+            if let index = designs.firstIndex(where: { $0.id == id }) { designs[index] = conflict.local }
+            else { designs.insert(conflict.local, at: 0) }
+            syncedBaselines[id.uuidString] = conflict.local
+            syncConflicts.removeAll { $0.designID == id }
+            save(); saveSyncState(); publish(conflict.local)
+            cloudMessage = "Kept this device's version."
+        } catch { cloudMessage = error.localizedDescription }
+    }
+
+    func keepCloudVersion(for id: UUID) async {
+        guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
+        do {
+            if let assetStore {
+                for asset in conflict.remote.assets where (try? assetStore.data(for: asset)) == nil {
+                    let bytes = try await cloud.downloadAsset(asset)
+                    _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
+                }
+            }
+            if let index = designs.firstIndex(where: { $0.id == id }) { designs[index] = conflict.remote }
+            else { designs.insert(conflict.remote, at: 0) }
+            syncedBaselines[id.uuidString] = conflict.remote
+            syncConflicts.removeAll { $0.designID == id }
+            save(); saveSyncState(); publish(conflict.remote)
+            cloudMessage = "Kept the cloud version."
+        } catch { cloudMessage = error.localizedDescription }
+    }
+
+    func keepBothVersions(for id: UUID) async {
+        guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
+        do {
+            var copy = conflict.local
+            copy.id = UUID()
+            copy.name = "\(conflict.local.name) (Conflict copy)"
+            copy.updatedAt = .now
+            if let assetStore {
+                for asset in copy.assets {
+                    try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
+                }
+            }
+            try await cloud.save(copy)
+            if let index = designs.firstIndex(where: { $0.id == id }) { designs[index] = conflict.remote }
+            else { designs.insert(conflict.remote, at: 0) }
+            designs.insert(copy, at: 0)
+            syncedBaselines[id.uuidString] = conflict.remote
+            syncedBaselines[copy.id.uuidString] = copy
+            syncConflicts.removeAll { $0.designID == id }
+            save(); saveSyncState(); publish(copy)
+            cloudMessage = "Both versions were preserved."
+        } catch { cloudMessage = error.localizedDescription }
+    }
+}
+
+private struct DesignSyncConflictRecord: Codable, Identifiable {
+    var id: UUID { designID }
+    let designID: UUID
+    let baseline: WidgetDesignDocument
+    let local: WidgetDesignDocument
+    let remote: WidgetDesignDocument
 }
 
 struct DesignLibraryView: View {
@@ -208,7 +342,7 @@ struct DesignLibraryView: View {
 
     @ViewBuilder
     private var libraryContent: some View {
-        if store.designs.isEmpty {
+        if store.designs.isEmpty && store.syncConflicts.isEmpty {
             ContentUnavailableView(
                 "No widgets yet",
                 systemImage: "square.grid.2x2",
@@ -221,12 +355,33 @@ struct DesignLibraryView: View {
 
     private var designList: some View {
         List {
+            if !store.syncConflicts.isEmpty {
+                Section("Resolve sync conflicts") {
+                    ForEach(store.syncConflicts) { conflict in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(conflict.local.name).font(.headline)
+                            Text("This device and cloud both changed this design. Choose which version to keep, or preserve both.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            HStack {
+                                Button("This device") { Task { await store.keepLocalVersion(for: conflict.designID) } }
+                                Button("Cloud") { Task { await store.keepCloudVersion(for: conflict.designID) } }
+                                Button("Keep both") { Task { await store.keepBothVersions(for: conflict.designID) } }
+                                    .buttonStyle(.borderedProminent)
+                            }
+                            .font(.caption)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+            Section("My widgets") {
             ForEach(store.designs) { design in
                 NavigationLink(value: design.id) {
                     designRow(design)
                 }
             }
             .onDelete(perform: store.delete)
+            }
         }
         .listStyle(.insetGrouped)
     }
