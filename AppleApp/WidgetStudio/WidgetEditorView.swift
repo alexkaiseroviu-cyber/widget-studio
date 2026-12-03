@@ -156,6 +156,32 @@ struct WidgetEditorView: View {
                     Slider(value: binding(for: index, keyPath: \.style.fontSize), in: 8...64, step: 1)
                     Text("\(Int(element.style.fontSize))").font(.caption.monospacedDigit()).frame(width: 28)
                 }
+                Picker("Weight", selection: binding(for: index, keyPath: \.style.fontWeight)) {
+                    ForEach(["ultralight", "light", "regular", "medium", "semibold", "bold", "heavy", "black"], id: \.self) { weight in
+                        Text(weight.capitalized).tag(weight)
+                    }
+                }
+                .pickerStyle(.menu)
+                Picker("Typeface", selection: binding(for: index, keyPath: \.style.fontDesign)) {
+                    Text("Default").tag("default")
+                    Text("Rounded").tag("rounded")
+                    Text("Serif").tag("serif")
+                    Text("Monospaced").tag("monospaced")
+                }
+                .pickerStyle(.segmented)
+            }
+            if element.kind == .shape {
+                HStack {
+                    Text("Corner radius").font(.caption)
+                    Slider(value: binding(for: index, keyPath: \.style.cornerRadius), in: 0...48, step: 1)
+                    Text("\(Int(element.style.cornerRadius))").font(.caption.monospacedDigit()).frame(width: 24)
+                }
+                HStack {
+                    Text("Border").font(.caption)
+                    Slider(value: binding(for: index, keyPath: \.style.borderWidth), in: 0...8, step: 0.5)
+                    Text("\(element.style.borderWidth, specifier: "%.1f")").font(.caption.monospacedDigit()).frame(width: 28)
+                    ColorPicker("Border color", selection: elementBorderColorBinding(for: index)).labelsHidden()
+                }
             }
             HStack {
                 Text("Opacity").font(.caption)
@@ -227,6 +253,20 @@ struct WidgetEditorView: View {
                     document.elements[index].style.fill = .solid(hex: hex)
                 } else {
                     document.elements[index].style.foregroundHex = hex
+                }
+                commitAndSave()
+            }
+        )
+    }
+
+    private func elementBorderColorBinding(for index: Int) -> Binding<Color> {
+        Binding(
+            get: { Color(hex: document.elements[index].style.borderHex ?? "#FFFFFF") },
+            set: { color in
+                checkpoint()
+                document.elements[index].style.borderHex = Self.hexString(from: color)
+                if document.elements[index].style.borderWidth == 0 {
+                    document.elements[index].style.borderWidth = 1
                 }
                 commitAndSave()
             }
