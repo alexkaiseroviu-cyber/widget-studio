@@ -13,9 +13,10 @@ on:
 permissions:
   contents: read
 
+# Give every run its own group so a newer commit cannot replace a queued run.
 concurrency:
-  group: widget-studio-ios-build
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:
