@@ -125,6 +125,12 @@ struct WidgetEditorView: View {
             }
             if element.kind == .text {
                 TextField("Content", text: binding(for: index, keyPath: \.content)).textFieldStyle(.roundedBorder)
+                Picker("Alignment", selection: textAlignmentBinding(for: index)) {
+                    Text("Left").tag("leading")
+                    Text("Center").tag("center")
+                    Text("Right").tag("trailing")
+                }
+                .pickerStyle(.segmented)
             }
             ColorPicker(element.kind == .shape ? "Shape fill" : "Foreground",
                         selection: elementColorBinding(for: index))
@@ -254,6 +260,17 @@ struct WidgetEditorView: View {
                 } else {
                     document.elements[index].style.foregroundHex = hex
                 }
+                commitAndSave()
+            }
+        )
+    }
+
+    private func textAlignmentBinding(for index: Int) -> Binding<String> {
+        Binding(
+            get: { document.elements[index].textAlignment ?? "leading" },
+            set: { value in
+                checkpoint()
+                document.elements[index].textAlignment = value
                 commitAndSave()
             }
         )
@@ -587,7 +604,7 @@ private struct WidgetCanvas: View {
     @ViewBuilder private func elementView(_ element: DesignElement) -> some View {
         switch element.kind {
         case .text:
-            Text(element.content).font(.system(size: element.style.fontSize, weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF")).minimumScaleFactor(0.5).lineLimit(3)
+            Text(element.content).font(.system(size: element.style.fontSize, weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(Color(hex: element.style.foregroundHex ?? "#FFFFFF")).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.5).lineLimit(3)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(shapeFill(element.style))
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderHex == nil ? 0 : 1), lineWidth: element.style.borderWidth))
@@ -653,6 +670,14 @@ private struct WidgetCanvas: View {
     private func gradientPoint(_ degrees: Double, start: Bool) -> UnitPoint {
         let radians = degrees * .pi / 180, dx = cos(radians) / 2, dy = sin(radians) / 2
         return start ? UnitPoint(x: 0.5 - dx, y: 0.5 - dy) : UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
+    }
+
+    private func textAlignment(_ value: String?) -> TextAlignment {
+        switch value {
+        case "center": .center
+        case "trailing": .trailing
+        default: .leading
+        }
     }
 
     private func fontWeight(_ value: String) -> Font.Weight {
