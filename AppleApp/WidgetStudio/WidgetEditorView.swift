@@ -149,44 +149,16 @@ struct WidgetEditorView: View {
     }
 
     private func layerRow(_ element: DesignElement) -> some View {
-        let visual = layerRowVisual(element)
-            .onTapGesture { selectedID = element.id }
+        let visual = WidgetLayerRowVisual(
+            iconName: icon(for: element.kind),
+            title: element.content.isEmpty ? element.kind.rawValue.capitalized : element.content,
+            isVisible: element.isVisible,
+            isSelected: selectedID == element.id,
+            onToggleVisibility: { toggleVisibility(element.id) }
+        )
+        .onTapGesture { selectedID = element.id }
         let accessible = layerRowAccessibility(visual, element: element)
         return layerRowContextMenu(accessible, element: element)
-    }
-
-    private func layerRowVisual(_ element: DesignElement) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: icon(for: element.kind))
-                .foregroundStyle(selectedID == element.id ? Color.cyan : Color.secondary)
-            Text(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)
-                .lineLimit(1)
-                .frame(maxWidth: 100)
-            Button {
-                toggleVisibility(element.id)
-            } label: {
-                Image(systemName: element.isVisible ? "eye" : "eye.slash")
-            }
-            .accessibilityLabel(element.isVisible ? "Hide layer" : "Show layer")
-            .accessibilityHint("Changes whether this layer appears in the widget")
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-        }
-        .font(.caption)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(layerRowFill(isSelected: selectedID == element.id), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(layerRowOutline(isSelected: selectedID == element.id))
-        .contentShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func layerRowFill(isSelected: Bool) -> Color {
-        isSelected ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06)
-    }
-
-    private func layerRowOutline(isSelected: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 10)
-            .stroke(isSelected ? Color.cyan.opacity(0.7) : Color.clear, lineWidth: 1)
     }
 
     private func layerRowAccessibility<Content: View>(
@@ -929,6 +901,56 @@ struct WidgetEditorView: View {
         case .divider: "line.3.horizontal"
         case .chart: "chart.xyaxis.line"
         }
+    }
+}
+
+
+private struct WidgetLayerRowVisual: View {
+    let iconName: String
+    let title: String
+    let isVisible: Bool
+    let isSelected: Bool
+    let onToggleVisibility: () -> Void
+
+    var body: some View {
+        HStack(spacing: 7) {
+            layerIcon
+            layerTitle
+            visibilityButton
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(isSelected ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay(selectionOutline)
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var layerIcon: some View {
+        Image(systemName: iconName)
+            .foregroundStyle(isSelected ? Color.cyan : Color.secondary)
+    }
+
+    private var layerTitle: some View {
+        Text(title)
+            .lineLimit(1)
+            .frame(maxWidth: 100)
+    }
+
+    private var visibilityButton: some View {
+        Button(action: onToggleVisibility) {
+            Image(systemName: isVisible ? "eye" : "eye.slash")
+        }
+        .accessibilityLabel(isVisible ? "Hide layer" : "Show layer")
+        .accessibilityHint("Changes whether this layer appears in the widget")
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+    }
+
+    private var selectionOutline: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .stroke(isSelected ? Color.cyan.opacity(0.7) : Color.clear, lineWidth: 1)
     }
 }
 
