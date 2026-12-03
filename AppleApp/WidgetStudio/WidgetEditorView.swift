@@ -961,9 +961,9 @@ private struct WidgetCanvas: View {
             }
         case .countdown:
             if let target = WidgetElementValue.countdownDate(element.content) {
-                Text(target, style: .timer).foregroundStyle(foreground)
+                Text(target, style: .timer).foregroundStyle(foreground).font(.caption.monospacedDigit())
             } else {
-                Text("Set countdown date").foregroundStyle(foreground)
+                Text("Set countdown date").foregroundStyle(foreground).font(.caption)
             }
         case .clock:
             Text(Date.now, style: .time)
@@ -986,7 +986,7 @@ private struct WidgetCanvas: View {
         case .chart:
             let values = WidgetChartData.values(from: element.content)
             if values.isEmpty {
-                Text("Add chart values").font(.caption2).foregroundStyle(foreground)
+                Text("No chart data").font(.caption2).foregroundStyle(foreground)
             } else {
                 Chart {
                     ForEach(Array(values.enumerated()), id: \.offset) { index, value in
