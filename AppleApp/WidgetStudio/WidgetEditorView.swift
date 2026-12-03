@@ -898,7 +898,7 @@ private struct WidgetCanvas: View {
         let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
         switch element.kind {
         case .text:
-            Text(element.content).font(.system(size: min(max(element.style.fontSize, 8), 48), weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.5).lineLimit(3)
+            Text(element.content).font(.system(size: min(max(element.style.fontSize, 8), 48), weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.45).lineLimit(4)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(shapeFill(element.style))
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))
@@ -906,16 +906,19 @@ private struct WidgetCanvas: View {
             Image(systemName: element.content.isEmpty ? "star.fill" : element.content).resizable().scaledToFit().foregroundStyle(foreground)
         case .progress:
             ProgressView(value: WidgetElementValue.progress(element.content))
-                .tint(Color(hex: element.style.foregroundHex ?? "#38D9FF").opacity(element.style.opacity)).progressViewStyle(.linear)
+                .tint(foreground).progressViewStyle(.linear)
         case .gauge:
             ProgressView(value: WidgetElementValue.progress(element.content))
                 .tint(foreground).progressViewStyle(.circular)
         case .battery:
-            let level = UIDevice.current.batteryLevel
-            if level >= 0 {
-                Label("\(Int((level * 100).rounded()))%", systemImage: "battery.75percent").foregroundStyle(foreground)
+            let level = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier)?
+                .object(forKey: WidgetPublication.batteryLevelKey) as? Double
+            if let level, level >= 0, level <= 1 {
+                Label("\(Int((level * 100).rounded()))%", systemImage: batterySymbol(for: level))
+                    .foregroundStyle(foreground).font(.caption.monospacedDigit())
             } else {
-                Label("Open app to update", systemImage: "battery.0percent").foregroundStyle(foreground)
+                Label("Open app to update", systemImage: "battery.0percent")
+                    .foregroundStyle(foreground).font(.caption2)
             }
         case .countdown:
             if let target = WidgetElementValue.countdownDate(element.content) {
@@ -923,9 +926,12 @@ private struct WidgetCanvas: View {
             } else {
                 Text("Set countdown date").foregroundStyle(foreground)
             }
-        case .clock: Text(Date.now, style: .time).font(.title.bold()).foregroundStyle(foreground)
-        case .date: Text(Date.now, style: .date).foregroundStyle(foreground)
-        case .divider: Rectangle().fill(foreground)
+        case .clock:
+            Text(Date.now, style: .time)
+                .font(.system(size: min(max(element.style.fontSize, 12), 40), weight: .bold, design: .rounded))
+                .foregroundStyle(foreground)
+        case .date: Text(Date.now, style: .date).font(.caption).foregroundStyle(foreground)
+        case .divider: Rectangle().fill(foreground).frame(height: max(1, element.style.borderWidth))
         case .image:
             if let asset = document.assets.first(where: { $0.id == element.assetID }),
                let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetPublication.appGroupIdentifier),
@@ -960,6 +966,16 @@ private struct WidgetCanvas: View {
         }
     }
 
+    private func batterySymbol(for level: Double) -> String {
+        switch level {
+        case ..<0.125: "battery.0percent"
+        case ..<0.375: "battery.25percent"
+        case ..<0.625: "battery.50percent"
+        case ..<0.875: "battery.75percent"
+        default: "battery.100percent"
+        }
+    }
+
     private func imageAlignment(_ value: ImageAlignment) -> Alignment {
         switch value {
         case .topLeading: .topLeading
@@ -977,9 +993,9 @@ private struct WidgetCanvas: View {
     private func shapeFill(_ style: ElementStyle) -> AnyShapeStyle {
         if let fill = style.fill {
             switch fill {
-            case .solid(let hex): return AnyShapeStyle(Color(hex: hex).opacity(style.opacity))
+            case .solid(let hex): return AnyShapeStyle(Color(hex: hex))
             case .linearGradient(let stops, let angle):
-                return AnyShapeStyle(LinearGradient(stops: stops.map { .init(color: Color(hex: $0.hex), location: $0.location) }, startPoint: gradientPoint(angle, start: true), endPoint: gradientPoint(angle, start: false)).opacity(style.opacity))
+                return AnyShapeStyle(LinearGradient(stops: stops.map { .init(color: Color(hex: $0.hex), location: $0.location) }, startPoint: gradientPoint(angle, start: true), endPoint: gradientPoint(angle, start: false)))
             }
         }
         return AnyShapeStyle(Color(hex: style.foregroundHex ?? "#4C6FFF").opacity(style.opacity))
