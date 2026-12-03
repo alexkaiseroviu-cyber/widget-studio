@@ -573,7 +573,7 @@ final class WidgetCoreTests: XCTestCase {
             (.accessoryRectangular, 1.9, 12, "Lock Screen Rectangular")
         ]
 
-        XCTAssertEqual(Set(expected.map(\\.0)), Set(WidgetFamily.allCases))
+        XCTAssertEqual(Set(expected.map(\.0)), Set(WidgetFamily.allCases))
         for (family, aspectRatio, cornerRadius, displayName) in expected {
             XCTAssertEqual(family.previewAspectRatio, aspectRatio, family.rawValue)
             XCTAssertEqual(family.previewCornerRadius, cornerRadius, family.rawValue)
