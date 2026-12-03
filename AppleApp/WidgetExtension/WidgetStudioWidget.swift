@@ -76,7 +76,7 @@ private struct WidgetStudioWidgetView: View {
         .clipShape(RoundedRectangle(cornerRadius: family == .systemSmall || family == .systemMedium || family == .systemLarge ? 20 : 12))
     }
 
-    @ViewBuilder private func background(for fill: FillStyle) -> some View {
+    @ViewBuilder private func background(for fill: WidgetCore.FillStyle) -> some View {
         switch fill {
         case .solid(let hex): Color(hex: hex)
         case .linearGradient(let stops, let angle):
@@ -86,7 +86,7 @@ private struct WidgetStudioWidgetView: View {
         }
     }
 
-    private func shapeStyle(for fill: FillStyle) -> AnyShapeStyle {
+    private func shapeStyle(for fill: WidgetCore.FillStyle) -> AnyShapeStyle {
         switch fill {
         case .solid(let hex): AnyShapeStyle(Color(hex: hex))
         case .linearGradient(let stops, let angle):
