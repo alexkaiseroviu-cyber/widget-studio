@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import PhotosUI
 import UIKit
 import WidgetCore
@@ -75,6 +76,7 @@ struct WidgetEditorView: View {
                 Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
                 Button { addProgress(kind: .progress) } label: { Label("Progress", systemImage: "chart.bar") }
                 Button { addProgress(kind: .gauge) } label: { Label("Gauge", systemImage: "gauge") }
+                Button { addChart() } label: { Label("Chart", systemImage: "chart.xyaxis.line") }
                 Button { addCountdown() } label: { Label("Countdown", systemImage: "timer") }
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                     if importingPhoto { ProgressView() }
@@ -180,6 +182,16 @@ struct WidgetEditorView: View {
                 TextField("Value (0–100)", text: binding(for: index, keyPath: \.content))
                     .keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
                 Text("Enter 0–1, 0–100, or a percentage.").font(.caption2).foregroundStyle(.secondary)
+            }
+            if element.kind == .chart {
+                Picker("Chart type", selection: chartTypeBinding(for: index)) {
+                    Text("Line").tag(WidgetChartType.line)
+                    Text("Bar").tag(WidgetChartType.bar)
+                }
+                .pickerStyle(.segmented)
+                TextField("Values (comma-separated)", text: chartValuesBinding(for: index))
+                    .keyboardType(.numbersAndPunctuation).textFieldStyle(.roundedBorder)
+                Text("Enter up to 24 non-negative values.").font(.caption2).foregroundStyle(.secondary)
             }
             if element.kind == .countdown {
                 DatePicker("Target", selection: countdownDateBinding(for: index), displayedComponents: [.date, .hourAndMinute])
@@ -662,6 +674,38 @@ struct WidgetEditorView: View {
         document.elements.append(item); selectedID = item.id; commitAndSave()
     }
 
+    private func chartTypeBinding(for index: Int) -> Binding<WidgetChartType> {
+        Binding(
+            get: { WidgetChartData.type(from: document.elements[index].content) },
+            set: { value in
+                checkpoint()
+                document.elements[index].content = WidgetChartData.encode(type: value, valuesText: WidgetChartData.valuesText(from: document.elements[index].content))
+                commitAndSave()
+            }
+        )
+    }
+
+    private func chartValuesBinding(for index: Int) -> Binding<String> {
+        Binding(
+            get: { WidgetChartData.valuesText(from: document.elements[index].content) },
+            set: { value in
+                checkpoint()
+                document.elements[index].content = WidgetChartData.encode(type: WidgetChartData.type(from: document.elements[index].content), valuesText: value)
+                commitAndSave()
+            }
+        )
+    }
+
+    private func addChart() {
+        checkpoint()
+        let item = DesignElement(kind: .chart,
+            frame: .init(x: 0.12, y: 0.3, width: 0.76, height: 0.4),
+            content: WidgetChartData.encode(type: .line, valuesText: "12, 18, 15, 24, 21, 32"),
+            style: ElementStyle(foregroundHex: "#38D9FF"))
+        document.elements.append(item)
+        selectedID = item.id
+        commitAndSave()
+    }
     private func countdownDateBinding(for index: Int) -> Binding<Date> {
         Binding(
             get: { WidgetElementValue.countdownDate(document.elements[index].content) ?? Date.now.addingTimeInterval(86_400) },
@@ -855,7 +899,25 @@ private struct WidgetCanvas: View {
             } else {
                 Image(systemName: "photo").resizable().scaledToFit().foregroundStyle(.white.opacity(0.7)).padding(8)
             }
-        case .chart: Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(foreground).padding(8)
+        case .chart:
+            let values = WidgetChartData.values(from: element.content)
+            if values.isEmpty {
+                Text("Add chart values").font(.caption2).foregroundStyle(foreground)
+            } else {
+                Chart {
+                    ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                        if WidgetChartData.type(from: element.content) == .line {
+                            LineMark(x: .value("Point", index + 1), y: .value("Value", value))
+                                .interpolationMethod(.catmullRom).foregroundStyle(foreground)
+                        } else {
+                            BarMark(x: .value("Point", index + 1), y: .value("Value", value)).foregroundStyle(foreground)
+                        }
+                    }
+                }
+                .chartXAxis(.hidden).chartYAxis(.hidden)
+                .chartYScale(domain: .automatic(includesZero: true))
+                .padding(4)
+            }
         }
     }
 
