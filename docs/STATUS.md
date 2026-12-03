@@ -131,6 +131,13 @@ Therefore:
 - The iOS build workflow now uses a shared concurrency group and cancels superseded runs, so the newest commit is prioritized instead of allowing every intermediate push to build serially.
 - This applies to runs created with the updated workflow configuration; already queued historical runs may still need to drain.
 
+## Shared responsive text sizing and image fallback parity
+
+- `ElementStyle.resolvedFontSize` centralizes the supported 8–48 point text-size bounds in WidgetCore; both the editor preview and WidgetKit renderer use the same value.
+- A core regression test covers in-range values and both clamp boundaries.
+- The missing-image placeholder now uses the same 8-point inset in the editor preview and WidgetKit renderer.
+- These changes are awaiting the current simulator CI run; visual behavior on physical devices remains unverified.
+
 ## Known limitations and remaining validation
 
 - Physical iPhone/iPad installation and WidgetKit refresh behavior have not been tested.
