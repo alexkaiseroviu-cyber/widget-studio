@@ -413,6 +413,10 @@ struct WidgetEditorView: View {
                 Text("Gradient").tag(true)
             }
             .pickerStyle(.segmented)
+            // Constrain the segmented control to the available viewport width,
+            // including when Dynamic Type increases its intrinsic label size.
+            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
                 HStack {
