@@ -6,13 +6,14 @@ import WidgetCore
 private struct WidgetStudioEntry: TimelineEntry {
     let date: Date
     let document: WidgetDesignDocument?
+    let batteryLevel: Double?
 }
 
 private struct WidgetStudioProvider: TimelineProvider {
     func placeholder(in context: Context) -> WidgetStudioEntry {
         WidgetStudioEntry(date: .now, document: WidgetDesignDocument(name: "Widget Studio", elements: [
             DesignElement(kind: .text, frame: .init(x: 0.1, y: 0.12, width: 0.8, height: 0.3), content: "Your widget", style: ElementStyle(fontSize: 22, fontWeight: "bold"))
-        ]))
+        ]), batteryLevel: nil)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WidgetStudioEntry) -> Void) {
@@ -28,7 +29,8 @@ private struct WidgetStudioProvider: TimelineProvider {
         let document = defaults?.data(forKey: WidgetPublication.defaultsKey).flatMap {
             try? WidgetPublication.decode($0)
         }
-        return WidgetStudioEntry(date: .now, document: document)
+        let batteryLevel = defaults?.object(forKey: WidgetPublication.batteryLevelKey) as? Double
+        return WidgetStudioEntry(date: .now, document: document, batteryLevel: batteryLevel)
     }
 }
 
@@ -114,7 +116,13 @@ private struct WidgetStudioWidgetView: View {
             ProgressView(value: WidgetElementValue.progress(element.content))
                 .tint(foreground).progressViewStyle(.circular)
         case .battery:
-            Label("72%", systemImage: "battery.75percent").foregroundStyle(foreground).font(.caption)
+            if let level = entry.batteryLevel, level >= 0, level <= 1 {
+                Label("\(Int((level * 100).rounded()))%", systemImage: batterySymbol(for: level))
+                    .foregroundStyle(foreground).font(.caption.monospacedDigit())
+            } else {
+                Label("Open app to update", systemImage: "battery.0percent")
+                    .foregroundStyle(foreground).font(.caption2)
+            }
         case .countdown:
             if let target = WidgetElementValue.countdownDate(element.content) {
                 Text(target, style: .timer).foregroundStyle(foreground).font(.caption.monospacedDigit())
@@ -141,6 +149,16 @@ private struct WidgetStudioWidgetView: View {
             }
         case .chart:
             Image(systemName: "chart.bar.fill").resizable().scaledToFit().foregroundStyle(foreground)
+        }
+    }
+
+    private func batterySymbol(for level: Double) -> String {
+        switch level {
+        case ..<0.125: "battery.0percent"
+        case ..<0.375: "battery.25percent"
+        case ..<0.625: "battery.50percent"
+        case ..<0.875: "battery.75percent"
+        default: "battery.100percent"
         }
     }
 
