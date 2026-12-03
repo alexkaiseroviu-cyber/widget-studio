@@ -123,55 +123,76 @@ struct DesignLibraryView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if store.designs.isEmpty {
-                    ContentUnavailableView("No widgets yet", systemImage: "square.grid.2x2", description: Text("Create your first custom widget design."))
-                } else {
-                    List {
-                        ForEach(store.designs) { design in
-                            NavigationLink(value: design.id) {
-                                HStack(spacing: 12) {
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(Color(hex: "#202633"))
-                                        .frame(width: 54, height: 54)
-                                        .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(.cyan))
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(design.name).font(.headline)
-                                        Text(design.family.rawValue).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                        .onDelete(perform: store.delete)
-                    }
-                    .listStyle(.insetGrouped)
+            libraryContent
+                .navigationTitle("Widget Studio")
+                .toolbar { libraryToolbar }
+                .navigationDestination(for: UUID.self) { id in
+                    destination(for: id)
+                }
+                .sheet(isPresented: $showingNewDesign) {
+                    NewDesignSheet { document in store.insert(document) }
+                }
+                .sheet(isPresented: $showingTemplates) {
+                    TemplatePickerSheet { template in store.insert(template.makeDesign()) }
+                }
+                .sheet(isPresented: $showingAccount) { CloudAccountSheet() }
+        }
+    }
+
+    @ViewBuilder
+    private var libraryContent: some View {
+        if store.designs.isEmpty {
+            ContentUnavailableView(
+                "No widgets yet",
+                systemImage: "square.grid.2x2",
+                description: Text("Create your first custom widget design.")
+            )
+        } else {
+            designList
+        }
+    }
+
+    private var designList: some View {
+        List {
+            ForEach(store.designs) { design in
+                NavigationLink(value: design.id) {
+                    designRow(design)
                 }
             }
-            .navigationTitle("Widget Studio")
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { showingTemplates = true } label: { Image(systemName: "square.grid.3x3") }
-                        .accessibilityLabel("Browse templates")
-                    Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
-                        .accessibilityLabel("Account and cloud sync")
-                    Button { showingNewDesign = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("Create blank widget")
-                }
+            .onDelete(perform: store.delete)
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func designRow(_ design: WidgetDesignDocument) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(hex: "#202633"))
+                .frame(width: 54, height: 54)
+                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(.cyan))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(design.name).font(.headline)
+                Text(design.family.rawValue).font(.caption).foregroundStyle(.secondary)
             }
-            .navigationDestination(for: UUID.self) { id in
-                if let design = store.designs.first(where: { $0.id == id }) {
-                    WidgetEditorView(initialDocument: design) { store.update($0) }
-                }
-            }
-            .sheet(isPresented: $showingNewDesign) {
-                NewDesignSheet { document in store.insert(document) }
-            }
-            .sheet(isPresented: $showingTemplates) {
-                TemplatePickerSheet { template in
-                    store.insert(template.makeDesign())
-                }
-            }
-            .sheet(isPresented: $showingAccount) { CloudAccountSheet() }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var libraryToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { showingTemplates = true } label: { Image(systemName: "square.grid.3x3") }
+                .accessibilityLabel("Browse templates")
+            Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
+                .accessibilityLabel("Account and cloud sync")
+            Button { showingNewDesign = true } label: { Image(systemName: "plus") }
+                .accessibilityLabel("Create blank widget")
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for id: UUID) -> some View {
+        if let design = store.designs.first(where: { $0.id == id }) {
+            WidgetEditorView(initialDocument: design) { store.update($0) }
         }
     }
 }
@@ -318,5 +339,14 @@ struct TemplatePickerSheet: View {
         case .accessoryCircular: "circle.dashed"
         case .accessoryRectangular: "rectangle.roundedtop"
         }
+    }
+}
+
+
+private extension Color {
+    init(hex: String) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        let value = UInt64(cleaned, radix: 16) ?? 0x111318
+        self.init(.sRGB, red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255, opacity: 1)
     }
 }
