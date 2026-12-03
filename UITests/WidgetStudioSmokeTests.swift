@@ -1,6 +1,7 @@
 import XCTest
 
 final class WidgetStudioSmokeTests: XCTestCase {
+    @MainActor
     func testCreateBlankWidgetAndOpenEditor() {
         let app = XCUIApplication()
         app.launch()
@@ -27,6 +28,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         attachScreenshot(of: app, named: "02-widget-editor")
     }
 
+    @MainActor
     private func attachScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
