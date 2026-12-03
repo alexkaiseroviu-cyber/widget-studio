@@ -12,6 +12,7 @@ struct WidgetStudioApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        WidgetSyntaxFont.register()
         let store = DesignStore()
         _store = State(initialValue: store)
         BGTaskScheduler.shared.register(
@@ -488,8 +489,11 @@ struct DesignLibraryView: View {
     var body: some View {
         NavigationStack {
             libraryContent
-                .navigationTitle("Widget Studio")
-                .toolbar { libraryToolbar }
+                .navigationTitle("")
+                .toolbar {
+                    ToolbarItem(placement: .principal) { WidgetSyntaxWordmark() }
+                    libraryToolbar
+                }
                 .navigationDestination(for: UUID.self) { id in
                     destination(for: id)
                 }
@@ -664,7 +668,7 @@ struct CloudAccountSheet: View {
                 }
                 if busy { ProgressView() }
                 if let message { Section { Text(message).font(.footnote).textSelection(.enabled) } }
-                Section { Text("Cloud storage uses the Widget Studio Supabase Free project. Your designs remain available locally; cloud sync requires an account and network access.").font(.footnote).foregroundStyle(.secondary) }
+                Section { Text("Cloud storage uses the Widget Syntax Supabase Free project. Your designs remain available locally; cloud sync requires an account and network access.").font(.footnote).foregroundStyle(.secondary) }
             }
             .navigationTitle("Account")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
