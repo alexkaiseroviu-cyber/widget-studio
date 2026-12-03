@@ -8,7 +8,6 @@ on:
       - 'Package.swift'
       - 'project.yml'
       - '.github/workflows/ios-build.yml'
-      - '.github/workflows/retry-unstarted-macos.yml'
 
 permissions:
   contents: read
