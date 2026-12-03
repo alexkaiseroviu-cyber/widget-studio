@@ -260,3 +260,10 @@ Only mark a feature as verified after the relevant CI build or runtime test has 
 - The canvas exposes VoiceOver custom actions to select, move, and resize an element without dragging.
 - The layer list now exposes VoiceOver custom actions to move a layer forward/backward, duplicate it, or delete it, alongside the existing context-menu commands.
 - These controls use the same editor operations and undo checkpoints as their touch/context-menu equivalents. Simulator build verification is pending; physical VoiceOver testing remains outstanding.
+
+
+## Layer-row compiler refactor
+
+- Split layer-row rendering, selection styling, VoiceOver actions, and context-menu actions into smaller SwiftUI view expressions to avoid the Xcode compiler type-check timeout in the iOS simulator build.
+- Preserved layer selection, visibility, move-forward/backward, duplicate, delete, and undo-compatible editor operations.
+- Simulator build verification is pending.

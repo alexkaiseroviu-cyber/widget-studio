@@ -146,6 +146,13 @@ struct WidgetEditorView: View {
     }
 
     private func layerRow(_ element: DesignElement) -> some View {
+        let visual = layerRowVisual(element)
+            .onTapGesture { selectedID = element.id }
+        let accessible = layerRowAccessibility(visual, element: element)
+        return layerRowContextMenu(accessible, element: element)
+    }
+
+    private func layerRowVisual(_ element: DesignElement) -> some View {
         HStack(spacing: 7) {
             Image(systemName: icon(for: element.kind))
                 .foregroundStyle(selectedID == element.id ? Color.cyan : Color.secondary)
@@ -165,39 +172,49 @@ struct WidgetEditorView: View {
         .font(.caption)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(
-            selectedID == element.id
-                ? Color.cyan.opacity(0.16)
-                : Color.white.opacity(0.06),
-            in: RoundedRectangle(cornerRadius: 10)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(
-                    selectedID == element.id ? Color.cyan.opacity(0.7) : Color.clear,
-                    lineWidth: 1
-                )
-        }
+        .background(layerRowFill(isSelected: selectedID == element.id), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(layerRowOutline(isSelected: selectedID == element.id))
         .contentShape(RoundedRectangle(cornerRadius: 10))
-        .onTapGesture { selectedID = element.id }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Layer: \\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
-        .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { selectedID = element.id }
-        .accessibilityAction(named: Text("Move layer forward")) {
-            moveLayer(element.id, direction: 1)
-        }
-        .accessibilityAction(named: Text("Move layer backward")) {
-            moveLayer(element.id, direction: -1)
-        }
-        .accessibilityAction(named: Text("Duplicate layer")) {
-            duplicate(element.id)
-        }
-        .accessibilityAction(named: Text("Delete layer")) {
-            delete(element.id)
-        }
-        .contextMenu {
+    }
+
+    private func layerRowFill(isSelected: Bool) -> Color {
+        isSelected ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06)
+    }
+
+    private func layerRowOutline(isSelected: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 10)
+            .stroke(isSelected ? Color.cyan.opacity(0.7) : Color.clear, lineWidth: 1)
+    }
+
+    private func layerRowAccessibility<Content: View>(
+        _ content: Content,
+        element: DesignElement
+    ) -> some View {
+        content
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Layer: \\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
+            .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { selectedID = element.id }
+            .accessibilityAction(named: Text("Move layer forward")) {
+                moveLayer(element.id, direction: 1)
+            }
+            .accessibilityAction(named: Text("Move layer backward")) {
+                moveLayer(element.id, direction: -1)
+            }
+            .accessibilityAction(named: Text("Duplicate layer")) {
+                duplicate(element.id)
+            }
+            .accessibilityAction(named: Text("Delete layer")) {
+                delete(element.id)
+            }
+    }
+
+    private func layerRowContextMenu<Content: View>(
+        _ content: Content,
+        element: DesignElement
+    ) -> some View {
+        content.contextMenu {
             Button("Move Forward", systemImage: "square.stack.3d.up") {
                 moveLayer(element.id, direction: 1)
             }
