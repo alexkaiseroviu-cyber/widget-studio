@@ -416,13 +416,16 @@ struct WidgetEditorView: View {
 
     private func backgroundInspector(availableWidth: CGFloat) -> some View {
         let controlWidth = max(0, availableWidth - 36)
+        let modeButtonWidth = max(0, (controlWidth - 10) / 2)
         return VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            // Split the measured inspector width evenly; intrinsic button sizing can
+            // exceed the viewport and place the Gradient control off-screen.
             HStack(spacing: 10) {
-                backgroundModeButton("Solid", isGradient: false)
-                backgroundModeButton("Gradient", isGradient: true)
+                backgroundModeButton("Solid", isGradient: false, width: modeButtonWidth)
+                backgroundModeButton("Gradient", isGradient: true, width: modeButtonWidth)
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(width: controlWidth, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
@@ -458,17 +461,16 @@ struct WidgetEditorView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
+    private func backgroundModeButton(_ title: String, isGradient: Bool, width: CGFloat) -> some View {
         let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
         return Button {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(minWidth: 92, minHeight: 44)
-                .fixedSize(horizontal: true, vertical: false)
+                .frame(width: width, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .frame(width: width)
         .buttonStyle(.bordered)
         .tint(isSelected ? .accentColor : .secondary)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
