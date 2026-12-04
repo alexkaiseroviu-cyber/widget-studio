@@ -46,6 +46,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.frame.contains(backgroundHeading.frame), "The background heading should be inside the app's visible screen.")
         XCTAssertTrue(app.frame.contains(solidBackground.frame), "The Solid option should be inside the app's visible screen.")
         XCTAssertTrue(app.frame.contains(gradientBackground.frame), "The Gradient option should be inside the app's visible screen.")
+        XCTAssertEqual(solidBackground.frame.midY, gradientBackground.frame.midY, accuracy: 2, "Solid and Gradient must share one horizontal control row.")
         gradientBackground.tap()
         XCTAssertTrue(app.buttons["background-fill-gradient"].isSelected, "Selecting Gradient should update the background mode.")
         attachScreenshot(of: app, named: "03-widget-editor-background-controls")
