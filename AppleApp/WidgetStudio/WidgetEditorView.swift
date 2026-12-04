@@ -411,7 +411,7 @@ struct WidgetEditorView: View {
         .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
     }
 
-    private func backgroundInspector -> some View {
+    private func backgroundInspector() -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND")
                 .font(.caption.weight(.bold))
