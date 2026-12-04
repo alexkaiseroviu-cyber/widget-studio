@@ -30,7 +30,7 @@ struct WidgetEditorView: View {
                 editorToolbar
                 // Global canvas styling is pinned above the scrolling workspace.
                 // It remains visible and hittable before the preview on every viewport.
-                backgroundInspector(availableWidth: viewport.size.width)
+                backgroundInspector
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
                         WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
@@ -411,21 +411,16 @@ struct WidgetEditorView: View {
         .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
     }
 
-    private func backgroundInspector(availableWidth: CGFloat) -> some View {
-        let horizontalInset: CGFloat = 16
-        let controlSpacing: CGFloat = 10
-        let contentWidth = max(1, availableWidth - horizontalInset * 2)
-        let modeButtonWidth = max(1, (contentWidth - controlSpacing) / 2)
-
-        return VStack(alignment: .leading, spacing: 8) {
+    private func backgroundInspector -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.secondary)
-            HStack(spacing: controlSpacing) {
-                backgroundModeButton("Solid", isGradient: false, width: modeButtonWidth)
-                backgroundModeButton("Gradient", isGradient: true, width: modeButtonWidth)
+            HStack(spacing: 10) {
+                backgroundModeButton("Solid", isGradient: false)
+                backgroundModeButton("Gradient", isGradient: true)
             }
-            .frame(width: contentWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
@@ -439,7 +434,7 @@ struct WidgetEditorView: View {
                         ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1)).labelsHidden()
                     }
                 }
-                .frame(width: contentWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
                     Text("Angle").font(.caption)
                     Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
@@ -448,17 +443,17 @@ struct WidgetEditorView: View {
                     })
                     Text("\(Int(backgroundGradientAngleBinding.wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
                 }
-                .frame(width: contentWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ColorPicker("Background", selection: backgroundColorBinding)
-                    .frame(width: contentWidth, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, horizontalInset)
-        .frame(width: availableWidth, alignment: .leading)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func backgroundModeButton(_ title: String, isGradient: Bool, width: CGFloat) -> some View {
+    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
         let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
         return Button {
             backgroundGradientModeBinding.wrappedValue = isGradient
@@ -469,9 +464,7 @@ struct WidgetEditorView: View {
         }
         .buttonStyle(.bordered)
         .tint(isSelected ? .accentColor : .secondary)
-        // Apply the fixed frame after the bordered style so its intrinsic
-        // content padding cannot expand either control beyond its HStack slot.
-        .frame(width: width, height: 44)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
