@@ -30,7 +30,7 @@ struct WidgetEditorView: View {
                 editorToolbar
                 // Global canvas styling is pinned above the scrolling workspace.
                 // It remains visible and hittable before the preview on every viewport.
-                backgroundInspector(availableWidth: max(0, viewport.size.width - 32))
+                backgroundInspector()
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
                         WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
@@ -411,34 +411,32 @@ struct WidgetEditorView: View {
         .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
     }
 
-    private func backgroundInspector(availableWidth: CGFloat) -> some View {
-        let controlWidth = max(0, availableWidth - 36)
-        let modeButtonWidth = max(0, (controlWidth - 10) / 2)
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("CANVAS BACKGROUND").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            // Split the measured inspector width evenly; intrinsic button sizing can
-            // exceed the viewport and place the Gradient control off-screen.
+    private func backgroundInspector() -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CANVAS BACKGROUND")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                backgroundModeButton("Solid", isGradient: false, width: modeButtonWidth)
-                backgroundModeButton("Gradient", isGradient: true, width: modeButtonWidth)
+                backgroundModeButton("Solid", isGradient: false)
+                    .frame(maxWidth: .infinity)
+                backgroundModeButton("Gradient", isGradient: true)
+                    .frame(maxWidth: .infinity)
             }
-            .frame(width: controlWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
             if case .linearGradient = document.background {
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Start").font(.caption)
-                        ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0))
-                            .labelsHidden()
+                        ColorPicker("Start", selection: backgroundGradientStopBinding(stop: 0)).labelsHidden()
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("End").font(.caption)
-                        ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1))
-                            .labelsHidden()
+                        ColorPicker("End", selection: backgroundGradientStopBinding(stop: 1)).labelsHidden()
                     }
                 }
-                .frame(width: controlWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
                     Text("Angle").font(.caption)
                     Slider(value: backgroundGradientAngleBinding, in: 0...360, step: 15, onEditingChanged: { editing in
@@ -447,27 +445,26 @@ struct WidgetEditorView: View {
                     })
                     Text("\(Int(backgroundGradientAngleBinding.wrappedValue))°").font(.caption.monospacedDigit()).frame(width: 36)
                 }
-                .frame(width: controlWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ColorPicker("Background", selection: backgroundColorBinding)
-                    .frame(width: controlWidth, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 18)
-        .frame(width: availableWidth, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func backgroundModeButton(_ title: String, isGradient: Bool, width: CGFloat) -> some View {
+    private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
         let isSelected = backgroundGradientModeBinding.wrappedValue == isGradient
         return Button {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(width: width, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .frame(width: width)
+        .frame(maxWidth: .infinity)
         .buttonStyle(.bordered)
         .tint(isSelected ? .accentColor : .secondary)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
