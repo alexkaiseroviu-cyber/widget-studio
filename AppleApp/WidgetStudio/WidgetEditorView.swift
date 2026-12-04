@@ -464,12 +464,14 @@ struct WidgetEditorView: View {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(width: width, height: 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .frame(width: width)
         .buttonStyle(.bordered)
         .tint(isSelected ? .accentColor : .secondary)
+        // Apply the fixed frame after the bordered style so its intrinsic
+        // content padding cannot expand either control beyond its HStack slot.
+        .frame(width: width, height: 44)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
