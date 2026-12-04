@@ -1036,22 +1036,30 @@ private struct WidgetCanvas: View {
     private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
         let isSelected = selectedID == element.id
         return elementView(element)
-            .frame(width: canvasSize.width * element.frame.width, height: canvasSize.height * element.frame.height)
+            .frame(width: canvasSize.width * element.frame.width,
+                   height: canvasSize.height * element.frame.height)
             .clipped()
-            .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
-            .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2), y: canvasSize.height * (element.frame.y + element.frame.height / 2))
-            .overlay {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 5).stroke(.cyan, lineWidth: 1.5)
-                        .overlay(alignment: .bottomTrailing) {
-                            Circle().fill(.white).frame(width: 18, height: 18).overlay(Circle().stroke(.cyan, lineWidth: 2))
-                                .offset(x: 7, y: 7).highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
-                        }
-                }
-            }
+            .shadow(color: Color(hex: element.style.shadowHex ?? "#000000")
+                        .opacity(element.style.shadowHex == nil ? 0 : 0.7),
+                    radius: element.style.shadowRadius,
+                    x: element.style.shadowX, y: element.style.shadowY)
             .contentShape(Rectangle())
             .onTapGesture { selectedID = element.id }
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 5).stroke(.cyan, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if isSelected {
+                    Circle().fill(.white).frame(width: 18, height: 18)
+                        .overlay(Circle().stroke(.cyan, lineWidth: 2))
+                        .offset(x: 7, y: 7)
+                        .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
+                }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
             .accessibilityValue(isSelected ? "Selected" : "Not selected")
@@ -1065,6 +1073,8 @@ private struct WidgetCanvas: View {
             .accessibilityAction(named: Text("Decrease width")) { adjustFrame(element.id, dw: -0.025) }
             .accessibilityAction(named: Text("Increase height")) { adjustFrame(element.id, dh: 0.025) }
             .accessibilityAction(named: Text("Decrease height")) { adjustFrame(element.id, dh: -0.025) }
+            .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2),
+                      y: canvasSize.height * (element.frame.y + element.frame.height / 2))
     }
 
     private func adjustFrame(_ id: UUID, dx: Double = 0, dy: Double = 0, dw: Double = 0, dh: Double = 0) {
