@@ -30,7 +30,7 @@ struct WidgetEditorView: View {
                 editorToolbar
                 // Global canvas styling is pinned above the scrolling workspace.
                 // It remains visible and hittable before the preview on every viewport.
-                backgroundInspector
+                backgroundInspector()
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
                         WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
