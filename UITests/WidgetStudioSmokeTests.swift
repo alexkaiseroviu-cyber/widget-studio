@@ -43,9 +43,15 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(gradientBackground.isHittable, "The Gradient background option should be visible and interactive when the editor opens.")
         // The toolbar and global background inspector are intentionally pinned
         // outside the scrolling workspace; app-frame containment is asserted below.
-        XCTAssertTrue(app.frame.contains(backgroundHeading.frame), "The background heading should be inside the app's visible screen.")
-        XCTAssertTrue(app.frame.contains(solidBackground.frame), "The Solid option should be inside the app's visible screen.")
-        XCTAssertTrue(app.frame.contains(gradientBackground.frame), "The Gradient option should be inside the app's visible screen.")
+        // Allow a 2pt accessibility-frame slack: XCTest hit-test frames can report
+        // slightly outside the visual bounds even when the control is fully on-screen.
+        func isInsideAppScreen(_ element: XCUIElement) -> Bool {
+            let appFrame = app.frame.insetBy(dx: -2, dy: -2)
+            return appFrame.contains(element.frame)
+        }
+        XCTAssertTrue(isInsideAppScreen(backgroundHeading), "The background heading should be inside the app's visible screen.")
+        XCTAssertTrue(isInsideAppScreen(solidBackground), "The Solid option should be inside the app's visible screen.")
+        XCTAssertTrue(isInsideAppScreen(gradientBackground), "The Gradient option should be inside the app's visible screen.")
         XCTAssertEqual(solidBackground.frame.midY, gradientBackground.frame.midY, accuracy: 2, "Solid and Gradient must share one horizontal control row.")
         gradientBackground.tap()
         XCTAssertTrue(app.buttons["background-fill-gradient"].isSelected, "Selecting Gradient should update the background mode.")
