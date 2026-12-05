@@ -460,11 +460,17 @@ struct WidgetEditorView: View {
         } label: {
             Text(title)
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .background(
+                    isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(isSelected ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: 1)
+                }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
-        .tint(isSelected ? .accentColor : .secondary)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .buttonStyle(.plain)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
