@@ -39,15 +39,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
-        with:
-          languages: swift
-          build-mode: manual
-          config: |
-            disable-default-queries: true
-            queries:
-              - uses: security-extended
       - name: Install SwiftLint
         run: |
           if ! command -v swiftlint >/dev/null 2>&1; then
@@ -59,6 +50,16 @@ jobs:
         run: brew install xcodegen
       - name: Run Swift package tests
         run: swift test
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+          config: |
+            disable-default-queries: true
+            queries:
+              - uses: security-extended
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
