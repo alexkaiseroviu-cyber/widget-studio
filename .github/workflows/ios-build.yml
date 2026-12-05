@@ -76,7 +76,7 @@ jobs:
             echo "Xcode did not generate Package.resolved; refusing to skip the Swift dependency scan."
             exit 1
           fi
-          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$PACKAGE_RESOLVED"
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$PACKAGE_RESOLVED"
       - name: Verify generated WidgetKit extension metadata
         run: |
           GENERATED_PLIST="AppleApp/WidgetExtension/Info.plist"
