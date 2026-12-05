@@ -64,6 +64,19 @@ jobs:
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
         run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Install Trivy
+        run: |
+          if ! command -v trivy >/dev/null 2>&1; then
+            brew install trivy
+          fi
+      - name: Scan resolved Swift dependencies
+        run: |
+          PACKAGE_RESOLVED="$(find WidgetStudio.xcodeproj -path '*/swiftpm/Package.resolved' -print -quit)"
+          if [ -z "$PACKAGE_RESOLVED" ]; then
+            echo "Xcode did not generate Package.resolved; refusing to skip the Swift dependency scan."
+            exit 1
+          fi
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$PACKAGE_RESOLVED"
       - name: Verify generated WidgetKit extension metadata
         run: |
           GENERATED_PLIST="AppleApp/WidgetExtension/Info.plist"
