@@ -39,6 +39,15 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+          config: |
+            disable-default-queries: true
+            queries:
+              - uses: security-extended
       - name: Install SwiftLint
         run: |
           if ! command -v swiftlint >/dev/null 2>&1; then
@@ -72,107 +81,6 @@ jobs:
       - name: Build iOS app and widget extension
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
-      - name: Verify WidgetKit extension metadata
-        run: |
-          EXTENSION_DIR="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/PlugIns/WidgetStudioWidget.appex"
-          EXTENSION_PLIST="$EXTENSION_DIR/Info.plist"
-          if [ ! -d "$EXTENSION_DIR" ] || [ ! -f "$EXTENSION_PLIST" ]; then
-            echo "WidgetKit extension product or Info.plist is missing."
-            find DerivedData/Build/Products/Debug-iphonesimulator -maxdepth 5 -print
-            exit 1
-          fi
-          plutil -lint "$EXTENSION_PLIST"
-          if ! EXTENSION_POINT="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXTENSION_PLIST" 2>&1)"; then
-            echo "WidgetKit extension plist is missing NSExtension metadata:"
-            plutil -p "$EXTENSION_PLIST"
-            exit 1
-          fi
-          if [ "$EXTENSION_POINT" != "com.apple.widgetkit-extension" ]; then
-            echo "Invalid WidgetKit extension point: '$EXTENSION_POINT'"
-            plutil -p "$EXTENSION_PLIST"
-            exit 1
-          fi
-          echo "Verified WidgetKit extension point: $EXTENSION_POINT"
-          APP_PLIST="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/Info.plist"
-          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST")"
-          EXTENSION_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$EXTENSION_PLIST")"
-          if [ "$APP_VERSION" != "$EXTENSION_VERSION" ]; then
-            echo "App build version ($APP_VERSION) does not match widget extension ($EXTENSION_VERSION)."
-            exit 1
-          fi
-          echo "Verified matching app and extension build version: $APP_VERSION"
-      - name: Run iPhone simulator UI smoke test
-        run: |
-          SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
-          if [ -z "$SIMULATOR_UDID" ]; then
-            echo "No available iPhone simulator was found."
-            xcrun simctl list devices available
-            exit 1
-          fi
-          echo "Using iPhone simulator: $SIMULATOR_UDID"
-          xcodebuild test \
-            -project WidgetStudio.xcodeproj \
-            -scheme WidgetStudio \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath DerivedData \
-            -resultBundlePath WidgetStudioUITests.xcresult \
-            CODE_SIGNING_ALLOWED=NO
-      - name: Export UI test screenshots
-        if: always()
-        run: |
-          if [ -d WidgetStudioUITests.xcresult ]; then
-            xcrun xcresulttool export attachments --path WidgetStudioUITests.xcresult --output-path DemoScreenshots
-          fi
-      - name: Upload simulator demo evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: WidgetStudio-Simulator-Demo
-          path: |
-            DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app
-            DemoScreenshots/**
-            WidgetStudioUITests.xcresult
-          if-no-files-found: error
-
-  codeql:
-    name: Swift CodeQL security gate
-    runs-on: macos-15
-    timeout-minutes: 60
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
-        with:
-          languages: swift
-          build-mode: manual
-          config: |
-            disable-default-queries: true
-            queries:
-              - uses: security-extended
-
-      - name: Install XcodeGen
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-
-      - name: Generate Xcode project
-        run: xcodegen generate --spec project.yml
-
-      - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
-
-      - name: Build app and WidgetKit extension for CodeQL
-        run: |
-          xcodebuild \
-            -project WidgetStudio.xcodeproj \
-            -scheme WidgetStudio \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
       - name: Perform CodeQL analysis
         id: analyze
         uses: github/codeql-action/analyze@v4
@@ -239,3 +147,65 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
           }
           NODE
+      - name: Verify WidgetKit extension metadata
+        run: |
+          EXTENSION_DIR="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/PlugIns/WidgetStudioWidget.appex"
+          EXTENSION_PLIST="$EXTENSION_DIR/Info.plist"
+          if [ ! -d "$EXTENSION_DIR" ] || [ ! -f "$EXTENSION_PLIST" ]; then
+            echo "WidgetKit extension product or Info.plist is missing."
+            find DerivedData/Build/Products/Debug-iphonesimulator -maxdepth 5 -print
+            exit 1
+          fi
+          plutil -lint "$EXTENSION_PLIST"
+          if ! EXTENSION_POINT="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXTENSION_PLIST" 2>&1)"; then
+            echo "WidgetKit extension plist is missing NSExtension metadata:"
+            plutil -p "$EXTENSION_PLIST"
+            exit 1
+          fi
+          if [ "$EXTENSION_POINT" != "com.apple.widgetkit-extension" ]; then
+            echo "Invalid WidgetKit extension point: '$EXTENSION_POINT'"
+            plutil -p "$EXTENSION_PLIST"
+            exit 1
+          fi
+          echo "Verified WidgetKit extension point: $EXTENSION_POINT"
+          APP_PLIST="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/Info.plist"
+          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST")"
+          EXTENSION_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$EXTENSION_PLIST")"
+          if [ "$APP_VERSION" != "$EXTENSION_VERSION" ]; then
+            echo "App build version ($APP_VERSION) does not match widget extension ($EXTENSION_VERSION)."
+            exit 1
+          fi
+          echo "Verified matching app and extension build version: $APP_VERSION"
+      - name: Run iPhone simulator UI smoke test
+        run: |
+          SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
+          if [ -z "$SIMULATOR_UDID" ]; then
+            echo "No available iPhone simulator was found."
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Using iPhone simulator: $SIMULATOR_UDID"
+          xcodebuild test \
+            -project WidgetStudio.xcodeproj \
+            -scheme WidgetStudio \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath DerivedData \
+            -resultBundlePath WidgetStudioUITests.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Export UI test screenshots
+        if: always()
+        run: |
+          if [ -d WidgetStudioUITests.xcresult ]; then
+            xcrun xcresulttool export attachments --path WidgetStudioUITests.xcresult --output-path DemoScreenshots
+          fi
+      - name: Upload simulator demo evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: WidgetStudio-Simulator-Demo
+          path: |
+            DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app
+            DemoScreenshots/**
+            WidgetStudioUITests.xcresult
+          if-no-files-found: error
+
