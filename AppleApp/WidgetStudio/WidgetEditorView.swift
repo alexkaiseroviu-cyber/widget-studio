@@ -464,7 +464,8 @@ struct WidgetEditorView: View {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(width: width, minHeight: 44)
+                .frame(width: width)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .frame(width: width)
