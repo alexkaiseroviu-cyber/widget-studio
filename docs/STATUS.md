@@ -6,12 +6,19 @@ Last updated: 2026-12-06
 
 Product branding is **WIDGET SYNTAX**. Repository and Xcode target names remain `WidgetStudio` for compatibility.
 
-- Main branch: `b1275fca7744ce1fdce00f413b4c275d611d4a3c`.
-- PR #29 merged the CI isolation redesign. Its pull-request workflow run #281 completed successfully across all three jobs: lint/unit tests/iOS build, isolated iPhone simulator UI smoke test, and independent CodeQL analysis.
-- PR #30 was a duplicate implementation, independently validated by run #282, and closed as superseded by PR #29.
-- PR #31 adds a 15-minute follow-up WidgetKit timeline for date/clock snapshots. Its run #284 is in progress; do not mark the fix verified until every job passes.
-- Run #282 recorded 58 Swift package tests passing with zero failures, strict SwiftLint with zero violations, iOS app and WidgetKit extension build success, simulator UI smoke test success, screenshot export success, and CodeQL high/critical gate success.
+- Main branch: `ce1db98fdf85b4a6241d60b2c38d2f85c226b600` (verified current HEAD).
+- PR #29 merged the CI isolation redesign; its three independent validation jobs passed.
+- PR #30 was a duplicate implementation and was closed as superseded by PR #29.
+- PR #31 is merged. It changes the WidgetKit timeline refresh policy from `.never` to a follow-up request after 15 minutes so date/clock snapshots are periodically regenerated. The system controls actual refresh timing and may defer requests.
+- Final PR #31 workflow run #285 passed all three jobs on head `a0f44e47514df0b3a623dcd2d7a02ba6f690db64`: strict SwiftLint, 58 Swift package tests, dependency scan, XcodeGen/project resolution, iOS app and WidgetKit extension build, iPhone simulator UI smoke test with screenshot/diagnostic export, and CodeQL analysis with the high/critical threshold gate.
 - PR #28's responsive background inspector fix is merged. The simulator smoke test retains viewport containment and pinned-control assertions.
+
+## Latest verified change
+
+- Pull request: https://github.com/alexkaiseroviu-cyber/widget-studio/pull/31
+- Final validation: https://github.com/alexkaiseroviu-cyber/widget-studio/actions/runs/47644931896
+- Merge commit: `ce1db98fdf85b4a6241d60b2c38d2f85c226b600`
+- The timeline request is a best-effort refresh hint, not a guarantee of a 15-minute visible update. Physical-device refresh cadence remains unverified.
 
 ## Current audit findings and release boundaries
 
