@@ -65,6 +65,9 @@ jobs:
           fi
           mkdir -p dependency-lock
           cp "$PACKAGE_RESOLVED" dependency-lock/Package.resolved
+          echo "BEGIN_RESOLVED_PACKAGE_LOCK"
+          cat dependency-lock/Package.resolved
+          echo "END_RESOLVED_PACKAGE_LOCK"
       - name: Install Trivy
         run: |
           if ! command -v trivy >/dev/null 2>&1; then
