@@ -27,10 +27,15 @@ struct WidgetEditorView: View {
     var body: some View {
         GeometryReader { viewport in
             VStack(spacing: 12) {
+                // The horizontal tool strip has wider intrinsic content than the device.
+                // Constrain both pinned rows to the viewport so neither can widen the
+                // parent VStack and push the background controls beyond the app frame.
                 editorToolbar
+                    .frame(width: viewport.size.width)
                 // Global canvas styling is pinned above the scrolling workspace.
-                // It remains visible and hittable before the preview on every viewport.
-                backgroundInspector()
+                // Keep its available width independent of the toolbar's scroll content.
+                backgroundInspector
+                    .frame(width: viewport.size.width)
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
                         WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
@@ -411,7 +416,7 @@ struct WidgetEditorView: View {
         .padding(14).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16)).padding(.horizontal)
     }
 
-    private func backgroundInspector() -> some View {
+    private var backgroundInspector: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CANVAS BACKGROUND")
                 .font(.caption.weight(.bold))
@@ -456,9 +461,8 @@ struct WidgetEditorView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func backgroundModeButton(_ title: String, isGradient: Bool) -> some View {
@@ -467,23 +471,23 @@ struct WidgetEditorView: View {
             backgroundGradientModeBinding.wrappedValue = isGradient
         } label: {
             Text(title)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
-                .contentShape(RoundedRectangle(cornerRadius: 10))
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(
-                    isSelected ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.10),
+                    isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12),
                     in: RoundedRectangle(cornerRadius: 10)
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: 10)
                         .stroke(
-                            isSelected ? Color.accentColor : Color.secondary.opacity(0.35),
+                            isSelected ? Color.accentColor : Color.secondary.opacity(0.25),
                             lineWidth: 1
                         )
                 }
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
         .accessibilityIdentifier(isGradient ? "background-fill-gradient" : "background-fill-solid")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
