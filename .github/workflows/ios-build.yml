@@ -2,6 +2,8 @@ name: Widget Studio iOS Build
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '41 6 * * 1'
   pull_request:
     branches:
       - main
@@ -13,6 +15,7 @@ on:
       - 'Package.swift'
       - 'Package.resolved'
       - 'project.yml'
+      - '.swiftlint.yml'
       - '.github/workflows/ios-build.yml'
       - 'AppleApp/**'
       - 'Sources/**'
@@ -24,7 +27,9 @@ on:
       - '*.xcassets/**'
 
 permissions:
+  actions: read
   contents: read
+  security-events: write
 
 # No concurrency group: GitHub must retain every commit's validation run.
 
@@ -36,14 +41,44 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Install SwiftLint
+        run: |
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
+      - name: Run strict SwiftLint checks
+        run: swiftlint lint --strict --config .swiftlint.yml AppleApp Sources Tests UITests
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Run Swift package tests
         run: swift test
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+          config: |
+            disable-default-queries: true
+            queries:
+              - uses: security-extended
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
         run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Install Trivy
+        run: |
+          if ! command -v trivy >/dev/null 2>&1; then
+            brew install trivy
+          fi
+      - name: Scan resolved Swift dependencies
+        run: |
+          PACKAGE_RESOLVED="$(find WidgetStudio.xcodeproj -path '*/swiftpm/Package.resolved' -print -quit)"
+          if [ -z "$PACKAGE_RESOLVED" ]; then
+            echo "Xcode did not generate Package.resolved; refusing to skip the Swift dependency scan."
+            exit 1
+          fi
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$PACKAGE_RESOLVED"
       - name: Verify generated WidgetKit extension metadata
         run: |
           GENERATED_PLIST="AppleApp/WidgetExtension/Info.plist"
@@ -62,6 +97,113 @@ jobs:
       - name: Build iOS app and widget extension
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+
+      # UI tests must run before CodeQL analysis. CodeQL leaves the runner under
+      # enough load that Instruments/lockdown often times out and the test runner
+      # never starts ("Test runner never began executing tests after launching").
+      - name: Run iPhone simulator UI smoke test
+        run: |
+          set -euo pipefail
+
+          # Prefer a concrete iPhone model; fall back to the first available iPhone.
+          SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone 16 Pro/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
+          if [ -z "$SIMULATOR_UDID" ]; then
+            SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
+          fi
+          if [ -z "$SIMULATOR_UDID" ]; then
+            echo "No available iPhone simulator was found."
+            xcrun simctl list devices available
+            exit 1
+          fi
+
+          echo "Using iPhone simulator: $SIMULATOR_UDID"
+          xcrun simctl list devices available
+          # Start from one known, fully booted simulator so UI automation has a clean target.
+          xcrun simctl shutdown all || true
+          xcrun simctl boot "$SIMULATOR_UDID"
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          xcrun simctl status_bar "$SIMULATOR_UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          # Wait until the device is fully booted and the lockdown service is responsive.
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          # Give launchd_sim / Instruments a short settle window on busy CI hosts.
+          sleep 8
+
+          xcodebuild test \
+            -project WidgetStudio.xcodeproj \
+            -scheme WidgetStudio \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -derivedDataPath DerivedData \
+            -resultBundlePath WidgetStudioUITests.xcresult \
+            -parallel-testing-enabled NO \
+            -only-testing:WidgetStudioUITests/WidgetStudioSmokeTests \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Perform CodeQL analysis
+        id: analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:swift
+
+      - name: Enforce high and critical security threshold
+        env:
+          SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const dir = process.env.SARIF_DIR;
+          if (!dir || !fs.existsSync(dir)) {
+            console.error("CodeQL did not produce a readable SARIF output directory.");
+            process.exit(1);
+          }
+          const files = fs.readdirSync(dir, { recursive: true })
+            .map((entry) => path.join(dir, entry.toString()))
+            .filter((file) => file.endsWith(".sarif") && fs.statSync(file).isFile());
+          if (files.length === 0) {
+            console.error("CodeQL produced no SARIF files; refusing a silent pass.");
+            process.exit(1);
+          }
+          const blocked = [];
+          for (const file of files) {
+            const sarif = JSON.parse(fs.readFileSync(file, "utf8"));
+            for (const run of sarif.runs ?? []) {
+              const rules = run.tool?.driver?.rules ?? [];
+              for (const result of run.results ?? []) {
+                const rule = rules.find((item) => item.id === result.ruleId)
+                  ?? rules[result.ruleIndex];
+                const severity = Number(
+                  rule?.properties?.["security-severity"]
+                  ?? result.properties?.["security-severity"]
+                  ?? 0
+                );
+                const tags = rule?.properties?.tags ?? [];
+                const securityRule = tags.some((tag) =>
+                  String(tag).toLowerCase().includes("security")
+                );
+                if (securityRule && severity >= 7.0) {
+                  blocked.push({
+                    rule: result.ruleId,
+                    severity,
+                    message: result.message?.text ?? "No description",
+                    location: result.locations?.[0]?.physicalLocation?.artifactLocation?.uri ?? "unknown"
+                  });
+                }
+              }
+            }
+          }
+          if (blocked.length) {
+            console.error("High/critical CodeQL security findings block this change:");
+            for (const item of blocked) {
+              console.error(`- ${item.rule} (severity ${item.severity}) at ${item.location}: ${item.message}`);
+            }
+            process.exit(1);
+          }
+          const summary = "CodeQL gate passed: no high/critical security findings (security-severity >= 7.0).";
+          console.log(summary);
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+          }
+          NODE
       - name: Verify WidgetKit extension metadata
         run: |
           EXTENSION_DIR="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/PlugIns/WidgetStudioWidget.appex"
@@ -91,30 +233,6 @@ jobs:
             exit 1
           fi
           echo "Verified matching app and extension build version: $APP_VERSION"
-      - name: Run iPhone simulator UI smoke test
-        run: |
-          SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
-          if [ -z "$SIMULATOR_UDID" ]; then
-            echo "No available iPhone simulator was found."
-            xcrun simctl list devices available
-            exit 1
-          fi
-          echo "Using iPhone simulator: $SIMULATOR_UDID"
-          xcrun simctl list devices available
-          # Start from one known, fully booted simulator. Selecting an available
-          # device alone does not guarantee SpringBoard/Accessibility is ready.
-          xcrun simctl shutdown all || true
-          xcrun simctl boot "$SIMULATOR_UDID"
-          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
-          xcrun simctl status_bar "$SIMULATOR_UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-          xcodebuild test \
-            -project WidgetStudio.xcodeproj \
-            -scheme WidgetStudio \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath DerivedData \
-            -resultBundlePath WidgetStudioUITests.xcresult \
-            -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO
       - name: Export UI test screenshots
         if: always()
         run: |
@@ -131,3 +249,4 @@ jobs:
             DemoScreenshots/**
             WidgetStudioUITests.xcresult
           if-no-files-found: error
+
