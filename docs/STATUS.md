@@ -1,34 +1,33 @@
-# Widget Studio — development status
+# WIDGET SYNTAX — development status
 
-Last updated: 2026-12-03
+Last updated: 2026-12-06
 
-## Current professional audit snapshot
+## Current verified snapshot
 
-Product branding is **WIDGET SYNTAX**. The repository and target names remain WidgetStudio for compatibility.
+Product branding is **WIDGET SYNTAX**. Repository and Xcode target names remain `WidgetStudio` for compatibility.
 
-### Verified on main at 4462e9722120134a658a9b1dd9f4635e7ebb533d
+- Main branch: `b1275fca7744ce1fdce00f413b4c275d611d4a3c`.
+- PR #29 merged the CI isolation redesign. Its pull-request workflow run #281 completed successfully across all three jobs: lint/unit tests/iOS build, isolated iPhone simulator UI smoke test, and independent CodeQL analysis.
+- PR #30 was a duplicate implementation, independently validated by run #282, and closed as superseded by PR #29.
+- PR #31 adds a 15-minute follow-up WidgetKit timeline for date/clock snapshots. Its run #284 is in progress; do not mark the fix verified until every job passes.
+- Run #282 recorded 58 Swift package tests passing with zero failures, strict SwiftLint with zero violations, iOS app and WidgetKit extension build success, simulator UI smoke test success, screenshot export success, and CodeQL high/critical gate success.
+- PR #28's responsive background inspector fix is merged. The simulator smoke test retains viewport containment and pinned-control assertions.
 
-- Swift package suite: 58 tests passed with zero failures.
-- XcodeGen project generation, package resolution, generated WidgetKit metadata validation, iOS app build, WidgetKit extension build, and packaged extension metadata validation passed.
-- The iPhone simulator UI smoke test for run #226 is still in progress. No pass is recorded until the workflow completes and its screenshots are inspected.
-- PR #21 was merged by the repository owner before run #226 completed. The merge was not performed by the development assistant. The simulator result remains an independent validation gate.
+## Current audit findings and release boundaries
 
-### Audit findings
+- **Cloud ownership/integrity:** personal sync explicitly filters designs by the authenticated user; remote documents and asset metadata are validated before use. Supabase RLS remains the server-side authority.
+- **Secrets:** the app embeds a Supabase publishable key, not a service-role key. Never place a service-role key in the client.
+- **Dependency reproducibility:** the direct Supabase SDK version is pinned to 2.55.8. A committed lockfile for the complete transitive Xcode dependency graph remains an outstanding reproducibility improvement.
+- **Backend runtime:** migrations and client-side ownership checks are present, but authenticated multi-user RLS, Storage lifecycle, deletion propagation, and conflict resolution still require signed-in integration tests against the hosted project.
+- **Widget runtime:** simulator build and UI smoke tests pass. Real Home Screen/Lock Screen refresh cadence, App Group sharing, image rendering, and background refresh scheduling still require physical-device verification.
+- **Distribution:** bundle IDs and App Group values remain development placeholders. Apple Developer signing, provisioning, TestFlight, privacy disclosures, accessibility, and App Store release review remain outstanding.
+- **UI coverage:** current automated coverage includes 58 WidgetCore unit tests and one iPhone UI smoke test. iPad/split-view, Dynamic Type, VoiceOver on-device, image-import UX, undo/redo interaction, and signed-in cloud flows need broader coverage.
 
-- **Cloud ownership:** the initial cloud SELECT RLS policy intentionally exposes public designs to authenticated users. The previous personal-sync query selected all rows visible through that policy. PR #22 adds an explicit current-user filter to prevent other users' public designs from being imported into a personal editable library.
-- **Cloud integrity:** PR #22 validates local documents before upload and checks remote record/document identity, name, schema, family, and DesignValidator results before sync accepts them.
-- **Responsive layout:** PR #22 removes global screen-bound geometry from the editor inspector and uses its enclosing viewport, supporting split view and multi-window sizing.
-- **UI coverage:** the repository currently has 58 WidgetCore unit tests and one iPhone UI smoke test. iPad layouts, Dynamic Type, image import, undo/redo interaction, widget rendering, and signed-in cloud flows do not yet have automated end-to-end coverage.
-- **Dependency reproducibility:** PR #22 pins the direct Supabase Swift SDK dependency to 2.55.8, the version observed in the successful app build stage. A committed Package.resolved for the complete transitive graph remains outstanding.
-- **Merge protection:** the repository rulesets endpoint returned an empty list. The GitHub integration was denied access to the branch-protection endpoint, so required-check enforcement could not be confirmed. Do not assume merges are blocked until CI succeeds.
-- **Security posture:** the app embeds a Supabase publishable key, not a service-role key. The inspected SQL migrations enable RLS for application tables and owner-scoped policies for private image storage. Live RLS and Storage behavior still requires signed-in integration testing.
-- **Device distribution:** bundle identifiers and App Group values remain placeholders by design. Physical-device signing, provisioning, TestFlight, and on-device WidgetKit validation remain deferred.
+Do not label the product release-ready based only on simulator CI. Preserve all UI containment and security assertions; fix underlying defects rather than weakening gates.
 
-### Active audit work
+## Historical implementation log
 
-- PR #22: cloud-sync ownership/integrity hardening and viewport-based inspector sizing. CI and simulator screenshot review are required before merge.
-- Do not weaken the existing screen-containment assertions to obtain a green UI test.
-- Do not mark the product release-ready based only on simulator builds.
+The sections below retain earlier implementation notes and CI history. Their dated run numbers and "active work" statements describe the state at the time they were written, not the current repository state.
 
 
 ## Repository and build pipeline
