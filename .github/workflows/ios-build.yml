@@ -51,18 +51,21 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Run Swift package tests
-        run: swift test
+        run: |
+          cp Package.resolved "$RUNNER_TEMP/checked-in-Package.resolved"
+          swift test
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
       - name: Restore and verify checked-in Swift dependency lockfile
         run: |
+          CHECKED_IN_LOCK="$RUNNER_TEMP/checked-in-Package.resolved"
           PROJECT_LOCK_DIR="WidgetStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
           mkdir -p "$PROJECT_LOCK_DIR"
-          cp Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"
+          cp "$CHECKED_IN_LOCK" "$PROJECT_LOCK_DIR/Package.resolved"
           xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
-          if ! cmp -s Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"; then
+          if ! cmp -s "$CHECKED_IN_LOCK" "$PROJECT_LOCK_DIR/Package.resolved"; then
             echo "Swift dependency resolution changed Package.resolved; update the checked-in lockfile intentionally."
-            diff -u Package.resolved "$PROJECT_LOCK_DIR/Package.resolved" || true
+            diff -u "$CHECKED_IN_LOCK" "$PROJECT_LOCK_DIR/Package.resolved" || true
             exit 1
           fi
       - name: Export resolved Swift dependency graph
