@@ -16,7 +16,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 5), "The new-widget sheet should expose Create.")
         create.tap()
 
-        let design = app.staticTexts["My Widget"]
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
         XCTAssertTrue(design.waitForExistence(timeout: 10), "The new design should appear in the library.")
         design.tap()
 
@@ -55,7 +55,6 @@ final class WidgetStudioSmokeTests: XCTestCase {
         attachScreenshot(of: app, named: "03-widget-editor-background-controls")
     }
 
-
     @MainActor
     func testAddTextLayerUndoAndRedo() {
         let app = XCUIApplication()
@@ -69,7 +68,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 5))
         create.tap()
 
-        let design = app.staticTexts["My Widget"]
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
         XCTAssertTrue(design.waitForExistence(timeout: 10))
         design.tap()
 
