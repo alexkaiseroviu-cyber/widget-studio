@@ -1,0 +1,5 @@
+only_rules:
+  - force_cast
+  - force_try
+  - empty_count
+  - unused_import
