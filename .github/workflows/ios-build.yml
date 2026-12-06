@@ -56,6 +56,15 @@ jobs:
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
         run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Export resolved Swift dependency graph
+        run: |
+          PACKAGE_RESOLVED="$(find WidgetStudio.xcodeproj -path '*/swiftpm/Package.resolved' -print -quit)"
+          if [ -z "$PACKAGE_RESOLVED" ]; then
+            echo "Xcode did not generate Package.resolved; refusing to export an empty dependency graph."
+            exit 1
+          fi
+          mkdir -p dependency-lock
+          cp "$PACKAGE_RESOLVED" dependency-lock/Package.resolved
       - name: Install Trivy
         run: |
           if ! command -v trivy >/dev/null 2>&1; then
@@ -87,6 +96,13 @@ jobs:
       - name: Build iOS app and widget extension
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Upload resolved Swift dependency graph
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: WidgetStudio-Resolved-Swift-Dependencies
+          path: dependency-lock/Package.resolved
+          if-no-files-found: error
 
   ui-tests:
     name: iPhone simulator UI smoke test
