@@ -27,10 +27,15 @@ struct WidgetEditorView: View {
     var body: some View {
         GeometryReader { viewport in
             VStack(spacing: 12) {
+                // The horizontal tool strip has wider intrinsic content than the device.
+                // Constrain both pinned rows to the viewport so neither can widen the
+                // parent VStack and push the background controls beyond the app frame.
                 editorToolbar
+                    .frame(width: viewport.size.width)
                 // Global canvas styling is pinned above the scrolling workspace.
-                // It remains visible and hittable before the preview on every viewport.
+                // Keep its available width independent of the toolbar's scroll content.
                 backgroundInspector
+                    .frame(width: viewport.size.width)
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
                         WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
