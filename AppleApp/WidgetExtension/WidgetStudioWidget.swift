@@ -22,7 +22,13 @@ private struct WidgetStudioProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<WidgetStudioEntry>) -> Void) {
-        completion(Timeline(entries: [loadEntry()], policy: .never))
+        // Date and clock elements are rendered as snapshots. Ask WidgetKit to
+        // refresh periodically so they do not remain frozen indefinitely.
+        // The system controls the actual refresh time and may defer this request.
+        completion(Timeline(
+            entries: [loadEntry()],
+            policy: .after(Date.now.addingTimeInterval(15 * 60))
+        ))
     }
 
     private func loadEntry() -> WidgetStudioEntry {
