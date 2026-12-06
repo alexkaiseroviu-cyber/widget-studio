@@ -55,6 +55,43 @@ final class WidgetStudioSmokeTests: XCTestCase {
         attachScreenshot(of: app, named: "03-widget-editor-background-controls")
     }
 
+
+    @MainActor
+    func testAddTextLayerUndoAndRedo() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.staticTexts["My Widget"]
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let addText = app.buttons["Text"]
+        XCTAssertTrue(addText.waitForExistence(timeout: 10))
+        addText.tap()
+
+        let undo = app.buttons["Undo"]
+        let redo = app.buttons["Redo"]
+        let textLayer = app.buttons["Layer: Your text"]
+        XCTAssertTrue(textLayer.waitForExistence(timeout: 5), "Adding text should create a selectable text layer.")
+        XCTAssertTrue(undo.isEnabled, "Adding a layer should create an undo checkpoint.")
+        undo.tap()
+
+        XCTAssertFalse(textLayer.waitForExistence(timeout: 2), "Undo should remove the newly added text layer.")
+        XCTAssertTrue(redo.isEnabled, "Undo should make Redo available.")
+        redo.tap()
+
+        XCTAssertTrue(textLayer.waitForExistence(timeout: 5), "Redo should restore the text layer.")
+        attachScreenshot(of: app, named: "04-editor-undo-redo")
+    }
+
     @MainActor
     private func attachScreenshot(of app: XCUIApplication, named name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
