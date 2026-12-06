@@ -54,8 +54,17 @@ jobs:
         run: swift test
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
-      - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Restore and verify checked-in Swift dependency lockfile
+        run: |
+          PROJECT_LOCK_DIR="WidgetStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+          mkdir -p "$PROJECT_LOCK_DIR"
+          cp Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"
+          xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+          if ! cmp -s Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"; then
+            echo "Swift dependency resolution changed Package.resolved; update the checked-in lockfile intentionally."
+            diff -u Package.resolved "$PROJECT_LOCK_DIR/Package.resolved" || true
+            exit 1
+          fi
       - name: Export resolved Swift dependency graph
         run: |
           PACKAGE_RESOLVED="$(find WidgetStudio.xcodeproj -path '*/swiftpm/Package.resolved' -print -quit)"
@@ -65,9 +74,6 @@ jobs:
           fi
           mkdir -p dependency-lock
           cp "$PACKAGE_RESOLVED" dependency-lock/Package.resolved
-          echo "BEGIN_RESOLVED_PACKAGE_LOCK"
-          cat dependency-lock/Package.resolved
-          echo "END_RESOLVED_PACKAGE_LOCK"
       - name: Install Trivy
         run: |
           if ! command -v trivy >/dev/null 2>&1; then
@@ -118,8 +124,17 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
-      - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Restore and verify checked-in Swift dependency lockfile
+        run: |
+          PROJECT_LOCK_DIR="WidgetStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+          mkdir -p "$PROJECT_LOCK_DIR"
+          cp Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"
+          xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+          if ! cmp -s Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"; then
+            echo "Swift dependency resolution changed Package.resolved; update the checked-in lockfile intentionally."
+            diff -u Package.resolved "$PROJECT_LOCK_DIR/Package.resolved" || true
+            exit 1
+          fi
       - name: Boot and verify iPhone simulator
         id: simulator
         run: |
@@ -193,8 +208,17 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
-      - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Restore and verify checked-in Swift dependency lockfile
+        run: |
+          PROJECT_LOCK_DIR="WidgetStudio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+          mkdir -p "$PROJECT_LOCK_DIR"
+          cp Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"
+          xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+          if ! cmp -s Package.resolved "$PROJECT_LOCK_DIR/Package.resolved"; then
+            echo "Swift dependency resolution changed Package.resolved; update the checked-in lockfile intentionally."
+            diff -u Package.resolved "$PROJECT_LOCK_DIR/Package.resolved" || true
+            exit 1
+          fi
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
