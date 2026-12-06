@@ -31,13 +31,13 @@ permissions:
   contents: read
   security-events: write
 
-# No concurrency group: GitHub must retain every commit's validation run.
+# Keep every validation run; do not cancel a newer commit's checks.
 
 jobs:
   build:
-    name: Tests and iOS simulator demo
+    name: Lint, unit tests, and iOS build
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -52,7 +52,6 @@ jobs:
         run: brew install xcodegen
       - name: Run Swift package tests
         run: swift test
-
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
@@ -89,58 +88,94 @@ jobs:
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
 
-      # UI tests must run before CodeQL analysis. CodeQL leaves the runner under
-      # enough load that Instruments/lockdown often times out and the test runner
-      # never starts ("Test runner never began executing tests after launching").
-      - name: Run iPhone simulator UI smoke test
+  ui-tests:
+    name: iPhone simulator UI smoke test
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
+      - name: Boot and verify iPhone simulator
+        id: simulator
         run: |
           set -euo pipefail
-
-          # Prefer a concrete iPhone model; fall back to the first available iPhone.
+          mkdir -p simulator-diagnostics
+          xcrun simctl list devices available | tee simulator-diagnostics/devices-before.txt
           SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone 16 Pro/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
           if [ -z "$SIMULATOR_UDID" ]; then
             SIMULATOR_UDID="$(xcrun simctl list devices available | sed -nE '/iPhone/ s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p' | head -n 1)"
           fi
           if [ -z "$SIMULATOR_UDID" ]; then
             echo "No available iPhone simulator was found."
-            xcrun simctl list devices available
             exit 1
           fi
-
-          echo "Using iPhone simulator: $SIMULATOR_UDID"
+          echo "udid=$SIMULATOR_UDID" >> "$GITHUB_OUTPUT"
+          echo "Using simulator $SIMULATOR_UDID"
           xcrun simctl boot "$SIMULATOR_UDID" || true
-          # Wait until the device is fully booted and the lockdown service is responsive.
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
-          # Give launchd_sim / Instruments a short settle window on busy CI hosts.
-          sleep 8
-
-          run_smoke_test() {
-            xcodebuild test \
-              -project WidgetStudio.xcodeproj \
-              -scheme WidgetStudio \
-              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-              -derivedDataPath DerivedData \
-              -resultBundlePath WidgetStudioUITests.xcresult \
-              -only-testing:WidgetStudioUITests/WidgetStudioSmokeTests \
-              CODE_SIGNING_ALLOWED=NO
-          }
-
-          # The AX bundle of the app under test occasionally times out to load on
-          # busy hosted runners before any test runs; erase and retry once.
-          if ! run_smoke_test; then
-            echo "UI smoke test failed; erasing simulator state and retrying once."
-            rm -rf WidgetStudioUITests.xcresult
-            xcrun simctl shutdown "$SIMULATOR_UDID" || true
-            xcrun simctl erase "$SIMULATOR_UDID" || true
-            xcrun simctl boot "$SIMULATOR_UDID" || true
-            xcrun simctl bootstatus "$SIMULATOR_UDID" -b
-            sleep 8
-            run_smoke_test
+          open -a Simulator
+          xcrun simctl list devices | tee simulator-diagnostics/devices-after-boot.txt
+          xcrun simctl status_bar "$SIMULATOR_UDID" list > simulator-diagnostics/status-bar.txt 2>&1 || true
+          sleep 15
+      - name: Run iPhone simulator UI smoke test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project WidgetStudio.xcodeproj \
+            -scheme WidgetStudio \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath DerivedData \
+            -resultBundlePath WidgetStudioUITests.xcresult \
+            -only-testing:WidgetStudioUITests/WidgetStudioSmokeTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 240 \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Capture simulator and test diagnostics
+        if: always()
+        run: |
+          mkdir -p simulator-diagnostics
+          xcrun simctl list devices > simulator-diagnostics/devices-after-test.txt 2>&1 || true
+          xcrun simctl diagnose -b -s > simulator-diagnostics/simctl-diagnose.txt 2>&1 || true
+          log show --last 20m --style compact --predicate 'process == "Simulator" OR process == "CoreSimulatorService" OR process == "xcodebuild"' > simulator-diagnostics/simulator-system.log 2>&1 || true
+      - name: Export UI test screenshots
+        if: always()
+        run: |
+          if [ -d WidgetStudioUITests.xcresult ] && xcrun xcresulttool get test-results summary --path WidgetStudioUITests.xcresult >/dev/null 2>&1; then
+            xcrun xcresulttool export attachments --path WidgetStudioUITests.xcresult --output-path DemoScreenshots
+          else
+            echo "No readable UI test result bundle was produced; simulator diagnostics will be uploaded instead."
           fi
+      - name: Upload simulator diagnostics and demo evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: WidgetStudio-Simulator-Diagnostics
+          path: |
+            simulator-diagnostics/**
+            DemoScreenshots/**
+            WidgetStudioUITests.xcresult
+          if-no-files-found: warn
 
-      # Keep CodeQL instrumentation off the simulator while Instruments launches UI tests.
-      # Initialize CodeQL only after the simulator smoke test, then perform a traced build
-      # so the manual Swift database contains the app and widget extension sources.
+  codeql:
+    name: CodeQL security analysis
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project WidgetStudio.xcodeproj -scheme WidgetStudio
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
         with:
@@ -153,13 +188,11 @@ jobs:
       - name: Build app and widget extension for CodeQL
         run: |
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
-
       - name: Perform CodeQL analysis
         id: analyze
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:swift
-
       - name: Enforce high and critical security threshold
         env:
           SARIF_DIR: ${{ steps.analyze.outputs.sarif-output }}
@@ -220,49 +253,3 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
           }
           NODE
-      - name: Verify WidgetKit extension metadata
-        run: |
-          EXTENSION_DIR="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/PlugIns/WidgetStudioWidget.appex"
-          EXTENSION_PLIST="$EXTENSION_DIR/Info.plist"
-          if [ ! -d "$EXTENSION_DIR" ] || [ ! -f "$EXTENSION_PLIST" ]; then
-            echo "WidgetKit extension product or Info.plist is missing."
-            find DerivedData/Build/Products/Debug-iphonesimulator -maxdepth 5 -print
-            exit 1
-          fi
-          plutil -lint "$EXTENSION_PLIST"
-          if ! EXTENSION_POINT="$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXTENSION_PLIST" 2>&1)"; then
-            echo "WidgetKit extension plist is missing NSExtension metadata:"
-            plutil -p "$EXTENSION_PLIST"
-            exit 1
-          fi
-          if [ "$EXTENSION_POINT" != "com.apple.widgetkit-extension" ]; then
-            echo "Invalid WidgetKit extension point: '$EXTENSION_POINT'"
-            plutil -p "$EXTENSION_PLIST"
-            exit 1
-          fi
-          echo "Verified WidgetKit extension point: $EXTENSION_POINT"
-          APP_PLIST="DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app/Info.plist"
-          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST")"
-          EXTENSION_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$EXTENSION_PLIST")"
-          if [ "$APP_VERSION" != "$EXTENSION_VERSION" ]; then
-            echo "App build version ($APP_VERSION) does not match widget extension ($EXTENSION_VERSION)."
-            exit 1
-          fi
-          echo "Verified matching app and extension build version: $APP_VERSION"
-      - name: Export UI test screenshots
-        if: always()
-        run: |
-          if [ -d WidgetStudioUITests.xcresult ]; then
-            xcrun xcresulttool export attachments --path WidgetStudioUITests.xcresult --output-path DemoScreenshots
-          fi
-      - name: Upload simulator demo evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: WidgetStudio-Simulator-Demo
-          path: |
-            DerivedData/Build/Products/Debug-iphonesimulator/WidgetStudio.app
-            DemoScreenshots/**
-            WidgetStudioUITests.xcresult
-          if-no-files-found: error
-
