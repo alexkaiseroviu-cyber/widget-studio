@@ -53,15 +53,6 @@ jobs:
       - name: Run Swift package tests
         run: swift test
 
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
-        with:
-          languages: swift
-          build-mode: manual
-          config: |
-            disable-default-queries: true
-            queries:
-              - uses: security-extended
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
       - name: Resolve Swift packages
@@ -131,6 +122,22 @@ jobs:
             -resultBundlePath WidgetStudioUITests.xcresult \
             -only-testing:WidgetStudioUITests/WidgetStudioSmokeTests \
             CODE_SIGNING_ALLOWED=NO
+
+      # Keep CodeQL instrumentation off the simulator while Instruments launches UI tests.
+      # Initialize CodeQL only after the simulator smoke test, then perform a traced build
+      # so the manual Swift database contains the app and widget extension sources.
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+          config: |
+            disable-default-queries: true
+            queries:
+              - uses: security-extended
+      - name: Build app and widget extension for CodeQL
+        run: |
+          xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
 
       - name: Perform CodeQL analysis
         id: analyze
