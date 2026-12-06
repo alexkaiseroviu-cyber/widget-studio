@@ -4,28 +4,38 @@
 
 All application, WidgetCore, test, project-generation, dependency, entitlement, and app-resource changes must be made on a short-lived branch and submitted as a pull request to `main`.
 
-Do not merge a pull request while its **Tests and iOS simulator demo** check is pending or failing. The check is complete only when every stage succeeds:
+Do not merge a pull request while any required validation job is pending or failing. The current workflow has three independent jobs:
 
-1. `swift test` — the complete WidgetCore test suite.
-2. XcodeGen project generation.
-3. Swift package dependency resolution.
-4. Generated WidgetKit extension metadata validation, including the WidgetKit extension point.
-5. Compilation of both the iOS app and WidgetKit extension for the iOS Simulator.
-6. Packaged `.appex/Info.plist` validation to confirm the built extension retains its WidgetKit extension point.
-7. iPhone Simulator UI smoke test.
-8. UI screenshot export.
-9. Upload of the `WidgetStudio-Simulator-Demo` artifact.
+1. **Lint, unit tests, and iOS build**
+   - Strict SwiftLint.
+   - Complete `swift test` suite.
+   - XcodeGen project generation and Swift package resolution.
+   - Trivy HIGH/CRITICAL dependency scan.
+   - Generated WidgetKit extension metadata validation.
+   - iOS app and WidgetKit extension simulator build.
+2. **iPhone simulator UI smoke test**
+   - Boot and verify an available iPhone simulator.
+   - Run the UI smoke test with bounded XCTest execution allowances.
+   - Capture simulator diagnostics even on failure.
+   - Export screenshots when the result bundle is readable.
+   - Upload simulator diagnostics and demo evidence without masking the original test result.
+3. **CodeQL security analysis**
+   - Independently generate and resolve the Xcode project.
+   - Build the app and widget extension under CodeQL tracing.
+   - Run the security-extended Swift query suite.
+   - Enforce the high/critical security threshold (security severity >= 7.0).
 
-A passing Swift test suite alone is not sufficient. The simulator build and UI smoke test are separate validation stages because Swift package tests do not compile all SwiftUI app and WidgetKit target code or prove that the app launches in the simulator.
+All three jobs must complete successfully. A passing Swift test suite alone is not sufficient. A successful compile does not prove the simulator UI test ran. A successful CodeQL action must also pass the repository's explicit SARIF severity gate.
 
 ## Failure handling
 
-- Read the failing job log and identify the first actionable compiler, test, metadata, or simulator failure.
-- Fix the underlying source, project-generation, or test-fixture defect; do not rerun unchanged code as a substitute for a fix.
+- Read the failing job log and identify the first actionable compiler, test, metadata, simulator, dependency, or analysis failure.
+- Fix the underlying source, project-generation, test-fixture, or runner problem; do not rerun unchanged code as a substitute for a fix.
+- Preserve UI containment assertions and security checks.
 - Keep related fixes together in the same pull request.
 - Wait for the complete workflow after each correction before merging.
-- Do not dispatch duplicate workflows when a push or pull-request event has already started the same validation.
-- Do not add a workflow concurrency group that can replace pending runs; preserve event-triggered validation runs.
+- Do not dispatch duplicate workflows when a push or pull-request event has already started validation.
+- Do not add a workflow concurrency group that can replace pending runs; preserve event-triggered validation.
 
 ## Workflow triggers
 
@@ -36,4 +46,4 @@ A passing Swift test suite alone is not sufficient. The simulator build and UI s
 
 ## Enforcement limitation
 
-The connected GitHub integration does not have permission to configure repository branch protection or required-check rules. Therefore, this policy is the operating merge gate for changes made through this workflow; GitHub-side enforcement still requires a repository administrator to mark the **Tests and iOS simulator demo** check as required on `main`.
+The connected GitHub integration cannot configure repository branch protection or required-check rules. Therefore, this policy is the operating merge gate for changes made through this workflow; GitHub-side enforcement still requires a repository administrator to mark all three jobs as required on `main`.
