@@ -114,14 +114,29 @@ jobs:
           # Give launchd_sim / Instruments a short settle window on busy CI hosts.
           sleep 8
 
-          xcodebuild test \
-            -project WidgetStudio.xcodeproj \
-            -scheme WidgetStudio \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -derivedDataPath DerivedData \
-            -resultBundlePath WidgetStudioUITests.xcresult \
-            -only-testing:WidgetStudioUITests/WidgetStudioSmokeTests \
-            CODE_SIGNING_ALLOWED=NO
+          run_smoke_test() {
+            xcodebuild test \
+              -project WidgetStudio.xcodeproj \
+              -scheme WidgetStudio \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+              -derivedDataPath DerivedData \
+              -resultBundlePath WidgetStudioUITests.xcresult \
+              -only-testing:WidgetStudioUITests/WidgetStudioSmokeTests \
+              CODE_SIGNING_ALLOWED=NO
+          }
+
+          # The AX bundle of the app under test occasionally times out to load on
+          # busy hosted runners before any test runs; erase and retry once.
+          if ! run_smoke_test; then
+            echo "UI smoke test failed; erasing simulator state and retrying once."
+            rm -rf WidgetStudioUITests.xcresult
+            xcrun simctl shutdown "$SIMULATOR_UDID" || true
+            xcrun simctl erase "$SIMULATOR_UDID" || true
+            xcrun simctl boot "$SIMULATOR_UDID" || true
+            xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+            sleep 8
+            run_smoke_test
+          fi
 
       # Keep CodeQL instrumentation off the simulator while Instruments launches UI tests.
       # Initialize CodeQL only after the simulator smoke test, then perform a traced build
