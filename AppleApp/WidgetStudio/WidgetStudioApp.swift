@@ -56,7 +56,6 @@ struct WidgetStudioApp: App {
         WindowGroup {
             DesignLibraryView()
                 .environment(store)
-                .preferredColorScheme(.dark)
                 .task { store.scheduleAutomaticSync() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -485,6 +484,8 @@ struct DesignLibraryView: View {
     @State private var showingNewDesign = false
     @State private var showingTemplates = false
     @State private var showingAccount = false
+    @AppStorage("widgetsyntax.feedback.sounds") private var soundEffectsEnabled = true
+    @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
     var body: some View {
         NavigationStack {
@@ -611,6 +612,14 @@ struct DesignLibraryView: View {
                 .accessibilityLabel("Account and cloud sync")
             Button { showingNewDesign = true } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Create blank widget")
+            Menu {
+                Toggle("System sound effects", isOn: $soundEffectsEnabled)
+                Toggle("Haptic feedback", isOn: $hapticsEnabled)
+            } label: {
+                Image(systemName: "waveform")
+            }
+            .accessibilityLabel("Feedback preferences")
+            .accessibilityHint("Controls editor sound effects and haptic feedback")
         }
     }
 
