@@ -506,7 +506,7 @@ struct DesignLibraryView: View {
                 }
                 .sheet(isPresented: $showingAccount) { CloudAccountSheet() }
         }
-        .tint(WidgetSyntaxTheme.violet)
+        .tint(WidgetSyntaxTheme.primaryAccentText)
         .toolbarBackground(WidgetSyntaxTheme.canvas, for: .navigationBar)
     }
 
@@ -599,7 +599,7 @@ struct DesignLibraryView: View {
             RoundedRectangle(cornerRadius: 12)
                 .fill(WidgetSyntaxTheme.elevatedSurface)
                 .frame(width: 54, height: 54)
-                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(WidgetSyntaxTheme.violet))
+                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(WidgetSyntaxTheme.primaryAccentText))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(WidgetSyntaxTheme.border, lineWidth: 1))
             VStack(alignment: .leading, spacing: 4) {
                 Text(design.name).font(.headline)
