@@ -422,11 +422,19 @@ struct WidgetEditorView: View {
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 10) {
-                backgroundModeButton("Solid", isGradient: false)
-                backgroundModeButton("Gradient", isGradient: true)
+            GeometryReader { proxy in
+                let screenWidth = UIScreen.main.bounds.width
+                let measured = proxy.size.width > 0 ? proxy.size.width : screenWidth - 32
+                let rowWidth = min(measured, max(0, screenWidth - 32))
+                HStack(spacing: 10) {
+                    backgroundModeButton("Solid", isGradient: false)
+                        .frame(width: (rowWidth - 10) / 2)
+                    backgroundModeButton("Gradient", isGradient: true)
+                        .frame(width: (rowWidth - 10) / 2)
+                }
+                .frame(width: rowWidth, alignment: .leading)
             }
-            .frame(maxWidth: .infinity)
+            .frame(height: 44)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("background-fill-picker")
 
