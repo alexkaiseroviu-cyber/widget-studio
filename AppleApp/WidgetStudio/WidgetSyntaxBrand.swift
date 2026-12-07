@@ -3066,8 +3066,7 @@ struct WidgetSyntaxWordmark: View {
         HStack(spacing: 9) {
             WidgetSyntaxMark(size: 29)
             Text("WIDGET SYNTAX")
-                .font(.custom("SpaceGrotesk[wght]", size: 14, relativeTo: .headline))
-                .fontWeight(.semibold)
+                .font(.custom("SpaceGrotesk[wght]", size: 14, relativeTo: .headline).weight(.bold))
                 .tracking(1.15)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
