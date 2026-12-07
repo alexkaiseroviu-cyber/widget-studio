@@ -18,6 +18,7 @@ on:
       - '.swiftlint.yml'
       - '.github/workflows/ios-build.yml'
       - 'AppleApp/**'
+      - 'backend/**'
       - 'Sources/**'
       - 'Tests/**'
       - 'UITests/**'

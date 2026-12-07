@@ -1,15 +1,17 @@
 # WIDGET SYNTAX — development status
 
-Last updated: 2026-12-06
+Last updated: 2026-12-06 (post-merge audit)
 
 ## Current verified snapshot
 
 Product branding is **WIDGET SYNTAX**. Repository and Xcode target names remain `WidgetStudio` for compatibility.
 
-- Main branch: `ce1db98fdf85b4a6241d60b2c38d2f85c226b600` (verified current HEAD).
+- Main branch: `aec4a2727f19c52a663cc20d8ac9c0c99e80bd9f` (verified merge commit for PR #34; post-merge workflow run #294 passed all three jobs).
 - PR #29 merged the CI isolation redesign; its three independent validation jobs passed.
 - PR #30 was a duplicate implementation and was closed as superseded by PR #29.
 - PR #31 is merged. It changes the WidgetKit timeline refresh policy from `.never` to a follow-up request after 15 minutes so date/clock snapshots are periodically regenerated. The system controls actual refresh timing and may defer requests.
+- PR #34 is merged. It checks in the complete Xcode Swift dependency resolution (`Package.resolved`) and restores/verifies that lockfile in build, simulator UI-test, and CodeQL jobs.
+- Post-merge workflow run #294 (`47720402257`) passed all three jobs on the PR #34 merge commit: lint/unit tests/iOS build, CodeQL analysis with the high/critical threshold, and iPhone simulator UI smoke test with diagnostics/evidence upload.
 - Final PR #31 workflow run #285 passed all three jobs on head `a0f44e47514df0b3a623dcd2d7a02ba6f690db64`: strict SwiftLint, 58 Swift package tests, dependency scan, XcodeGen/project resolution, iOS app and WidgetKit extension build, iPhone simulator UI smoke test with screenshot/diagnostic export, and CodeQL analysis with the high/critical threshold gate.
 - PR #28's responsive background inspector fix is merged. The simulator smoke test retains viewport containment and pinned-control assertions.
 
@@ -24,7 +26,7 @@ Product branding is **WIDGET SYNTAX**. Repository and Xcode target names remain 
 
 - **Cloud ownership/integrity:** personal sync explicitly filters designs by the authenticated user; remote documents and asset metadata are validated before use. Supabase RLS remains the server-side authority.
 - **Secrets:** the app embeds a Supabase publishable key, not a service-role key. Never place a service-role key in the client.
-- **Dependency reproducibility:** the direct Supabase SDK version is pinned to 2.55.8. A committed lockfile for the complete transitive Xcode dependency graph remains an outstanding reproducibility improvement.
+- **Dependency reproducibility:** the direct Supabase SDK version is pinned to 2.55.8. The complete Xcode Swift dependency graph is now committed in `Package.resolved`; CI restores it and fails if resolution changes it.
 - **Backend runtime:** migrations and client-side ownership checks are present, but authenticated multi-user RLS, Storage lifecycle, deletion propagation, and conflict resolution still require signed-in integration tests against the hosted project.
 - **Widget runtime:** simulator build and UI smoke tests pass. Real Home Screen/Lock Screen refresh cadence, App Group sharing, image rendering, and background refresh scheduling still require physical-device verification.
 - **Distribution:** bundle IDs and App Group values remain development placeholders. Apple Developer signing, provisioning, TestFlight, privacy disclosures, accessibility, and App Store release review remain outstanding.
