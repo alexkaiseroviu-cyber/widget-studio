@@ -56,7 +56,6 @@ struct WidgetStudioApp: App {
         WindowGroup {
             DesignLibraryView()
                 .environment(store)
-                .preferredColorScheme(.dark)
                 .task { store.scheduleAutomaticSync() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -485,6 +484,8 @@ struct DesignLibraryView: View {
     @State private var showingNewDesign = false
     @State private var showingTemplates = false
     @State private var showingAccount = false
+    @AppStorage("widgetsyntax.feedback.sounds") private var soundEffectsEnabled = true
+    @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
     var body: some View {
         NavigationStack {
@@ -505,6 +506,8 @@ struct DesignLibraryView: View {
                 }
                 .sheet(isPresented: $showingAccount) { CloudAccountSheet() }
         }
+        .tint(WidgetSyntaxTheme.primaryAccentText)
+        .toolbarBackground(WidgetSyntaxTheme.canvas, for: .navigationBar)
     }
 
     @ViewBuilder
@@ -587,14 +590,17 @@ struct DesignLibraryView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(WidgetSyntaxTheme.canvas)
     }
 
     private func designRow(_ design: WidgetDesignDocument) -> some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color(hex: "#202633"))
+                .fill(WidgetSyntaxTheme.elevatedSurface)
                 .frame(width: 54, height: 54)
-                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(.cyan))
+                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(WidgetSyntaxTheme.primaryAccentText))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(WidgetSyntaxTheme.border, lineWidth: 1))
             VStack(alignment: .leading, spacing: 4) {
                 Text(design.name).font(.headline)
                 Text(design.family.rawValue).font(.caption).foregroundStyle(.secondary)
@@ -611,6 +617,14 @@ struct DesignLibraryView: View {
                 .accessibilityLabel("Account and cloud sync")
             Button { showingNewDesign = true } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Create blank widget")
+            Menu {
+                Toggle("System sound effects", isOn: $soundEffectsEnabled)
+                Toggle("Haptic feedback", isOn: $hapticsEnabled)
+            } label: {
+                Image(systemName: "waveform")
+            }
+            .accessibilityLabel("Feedback preferences")
+            .accessibilityHint("Controls editor sound effects and haptic feedback")
         }
     }
 

@@ -54,21 +54,24 @@ struct WidgetEditorView: View {
             }
             .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
         }
+        .background(WidgetSyntaxTheme.canvas)
+        .foregroundStyle(WidgetSyntaxTheme.primaryText)
+        .tint(WidgetSyntaxTheme.primaryAccentText)
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                Button { undo(); WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "arrow.uturn.backward") }
                     .keyboardShortcut("z", modifiers: .command)
                     .accessibilityLabel("Undo")
                     .accessibilityHint("Reverts the most recent editing action. Shortcut: Command-Z")
                     .disabled(!history.canUndo)
-                Button { redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                Button { redo(); WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "arrow.uturn.forward") }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
                     .accessibilityLabel("Redo")
                     .accessibilityHint("Restores the action most recently undone. Shortcut: Shift-Command-Z")
                     .disabled(!history.canRedo)
-                Button { commitAndSave() } label: { Image(systemName: "square.and.arrow.down") }
+                Button { commitAndSave(); WidgetSyntaxFeedback.success() } label: { Image(systemName: "square.and.arrow.down") }
                     .keyboardShortcut("s", modifiers: .command)
                     .accessibilityLabel("Save design")
                     .accessibilityHint("Saves the current widget design. Shortcut: Command-S")
@@ -105,6 +108,10 @@ struct WidgetEditorView: View {
                 Button { addProgress(kind: .gauge) } label: { Label("Gauge", systemImage: "gauge") }
                 Button { addChart() } label: { Label("Chart", systemImage: "chart.xyaxis.line") }
                 Button { addCountdown() } label: { Label("Countdown", systemImage: "timer") }
+                Button { addSimpleElement(kind: .battery) } label: { Label("Battery", systemImage: "battery.75percent") }
+                Button { addSimpleElement(kind: .clock) } label: { Label("Clock", systemImage: "clock") }
+                Button { addSimpleElement(kind: .date) } label: { Label("Date", systemImage: "calendar") }
+                Button { addSimpleElement(kind: .divider) } label: { Label("Divider", systemImage: "line.3.horizontal") }
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                     if importingPhoto { ProgressView() }
                     else { Label(photoButtonTitle, systemImage: "photo.badge.plus") }
@@ -117,6 +124,7 @@ struct WidgetEditorView: View {
                             checkpoint()
                             document.family = family
                             commitAndSave()
+                            WidgetSyntaxFeedback.selection()
                         }
                     )) {
                         ForEach(WidgetFamily.allCases, id: \.rawValue) { family in
@@ -173,7 +181,7 @@ struct WidgetEditorView: View {
             isSelected: selectedID == element.id,
             onToggleVisibility: { toggleVisibility(element.id) }
         )
-        .onTapGesture { selectedID = element.id }
+        .onTapGesture { WidgetSyntaxFeedback.selection(); selectedID = element.id }
         let accessible = layerRowAccessibility(visual, element: element)
         return layerRowContextMenu(accessible, element: element)
     }
@@ -228,7 +236,7 @@ struct WidgetEditorView: View {
             HStack {
                 Text("INSPECTOR").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 Spacer()
-                Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(.cyan)
+                Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(WidgetSyntaxTheme.secondaryAccentText)
             }
             HStack(spacing: 8) {
                 Button("Save Style", systemImage: "plus") {
@@ -764,13 +772,13 @@ struct WidgetEditorView: View {
     private func addText() {
         checkpoint()
         let item = DesignElement(kind: .text, frame: .init(x: 0.12, y: 0.14, width: 0.72, height: 0.22), content: "Your text", style: ElementStyle(foregroundHex: "#FFFFFF", fontSize: 20, fontWeight: "bold"))
-        document.elements.append(item); selectedID = item.id; commitAndSave()
+        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addShape() {
         checkpoint()
-        let item = DesignElement(kind: .shape, frame: .init(x: 0.18, y: 0.38, width: 0.64, height: 0.3), style: ElementStyle(fill: .linearGradient(stops: [.init(location: 0, hex: "#673AB7"), .init(location: 1, hex: "#03A9F4")], angleDegrees: 35), foregroundHex: "#673AB7", cornerRadius: 20))
-        document.elements.append(item); selectedID = item.id; commitAndSave()
+        let item = DesignElement(kind: .shape, frame: .init(x: 0.18, y: 0.38, width: 0.64, height: 0.3), style: ElementStyle(fill: .linearGradient(stops: [.init(location: 0, hex: "#6C63FF"), .init(location: 1, hex: "#39D6C5")], angleDegrees: 35), foregroundHex: "#6C63FF", cornerRadius: 20))
+        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     @MainActor private func importPhoto(_ item: PhotosPickerItem) async {
@@ -832,8 +840,10 @@ struct WidgetEditorView: View {
                 selectedID = element.id
             }
             commitAndSave()
+            WidgetSyntaxFeedback.success()
         } catch {
             photoImportError = error.localizedDescription
+            WidgetSyntaxFeedback.warning()
         }
     }
 
@@ -850,15 +860,15 @@ struct WidgetEditorView: View {
 
     private func addSymbol() {
         checkpoint()
-        let item = DesignElement(kind: .symbol, frame: .init(x: 0.38, y: 0.38, width: 0.24, height: 0.24), content: "star.fill", style: ElementStyle(foregroundHex: "#FFD166"))
-        document.elements.append(item); selectedID = item.id; commitAndSave()
+        let item = DesignElement(kind: .symbol, frame: .init(x: 0.38, y: 0.38, width: 0.24, height: 0.24), content: "star.fill", style: ElementStyle(foregroundHex: "#FF6B5E"))
+        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addProgress(kind: ElementKind) {
         checkpoint()
         let item = DesignElement(kind: kind, frame: .init(x: 0.2, y: 0.42, width: 0.6, height: 0.16),
-                                 content: "0.65", style: ElementStyle(foregroundHex: "#38D9FF"))
-        document.elements.append(item); selectedID = item.id; commitAndSave()
+                                 content: "0.65", style: ElementStyle(foregroundHex: "#39D6C5"))
+        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addCountdown() {
@@ -867,7 +877,44 @@ struct WidgetEditorView: View {
         let item = DesignElement(kind: .countdown, frame: .init(x: 0.12, y: 0.38, width: 0.76, height: 0.22),
                                  content: WidgetElementValue.countdownContent(for: target),
                                  style: ElementStyle(foregroundHex: "#FFFFFF", fontSize: 20, fontWeight: "semibold"))
-        document.elements.append(item); selectedID = item.id; commitAndSave()
+        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+    }
+
+    private func addSimpleElement(kind: ElementKind) {
+        let frame: NormalizedRect
+        let content: String
+        switch kind {
+        case .battery:
+            frame = .init(x: 0.12, y: 0.12, width: 0.76, height: 0.2)
+            content = ""
+        case .clock:
+            frame = .init(x: 0.12, y: 0.34, width: 0.76, height: 0.24)
+            content = ""
+        case .date:
+            frame = .init(x: 0.12, y: 0.62, width: 0.76, height: 0.16)
+            content = ""
+        case .divider:
+            frame = .init(x: 0.12, y: 0.82, width: 0.76, height: 0.04)
+            content = ""
+        default:
+            return
+        }
+        checkpoint()
+        let item = DesignElement(
+            kind: kind,
+            frame: frame,
+            content: content,
+            style: ElementStyle(
+                foregroundHex: "#8F88FF",
+                borderWidth: kind == .divider ? 2 : 0,
+                fontSize: kind == .clock ? 26 : 16,
+                fontWeight: kind == .clock ? "bold" : "medium"
+            )
+        )
+        document.elements.append(item)
+        selectedID = item.id
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func chartTypeBinding(for index: Int) -> Binding<WidgetChartType> {
@@ -901,6 +948,7 @@ struct WidgetEditorView: View {
         document.elements.append(item)
         selectedID = item.id
         commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
     private func countdownDateBinding(for index: Int) -> Binding<Date> {
         Binding(
@@ -915,14 +963,14 @@ struct WidgetEditorView: View {
 
     private func toggleVisibility(_ id: UUID) {
         guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
-        checkpoint(); document.elements[index].isVisible.toggle(); commitAndSave()
+        checkpoint(); document.elements[index].isVisible.toggle(); commitAndSave(); WidgetSyntaxFeedback.selection()
     }
 
     private func moveLayer(_ id: UUID, direction: Int) {
         guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
         let destination = index + direction
         guard document.elements.indices.contains(destination) else { return }
-        checkpoint(); document.elements.swapAt(index, destination); commitAndSave()
+        checkpoint(); document.elements.swapAt(index, destination); commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func duplicate(_ id: UUID) {
@@ -931,7 +979,7 @@ struct WidgetEditorView: View {
         var copy = document.elements[index]; copy.id = UUID(); copy.groupID = nil
         copy.frame.x = min(1 - copy.frame.width, copy.frame.x + 0.04)
         copy.frame.y = min(1 - copy.frame.height, copy.frame.y + 0.04)
-        document.elements.insert(copy, at: index + 1); selectedID = copy.id; commitAndSave()
+        document.elements.insert(copy, at: index + 1); selectedID = copy.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func delete(_ id: UUID) {
@@ -943,6 +991,7 @@ struct WidgetEditorView: View {
         for index in document.groups.indices { document.groups[index].elementIDs.removeAll { $0 == id } }
         document.groups.removeAll { $0.elementIDs.isEmpty }
         selectedID = nil; commitAndSave()
+        WidgetSyntaxFeedback.destructive()
     }
 
     private func clampFrame(at index: Int) {
@@ -985,7 +1034,7 @@ private struct WidgetLayerRowVisual: View {
         .font(.caption)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(isSelected ? Color.cyan.opacity(0.16) : Color.white.opacity(0.06),
+        .background(isSelected ? WidgetSyntaxTheme.aqua.opacity(0.16) : Color.white.opacity(0.06),
                     in: RoundedRectangle(cornerRadius: 10))
         .overlay(selectionOutline)
         .contentShape(RoundedRectangle(cornerRadius: 10))
@@ -1063,14 +1112,14 @@ private struct WidgetCanvas: View {
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
             .overlay {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 5).stroke(.cyan, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: 5).stroke(WidgetSyntaxTheme.aqua, lineWidth: 1.5)
                         .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if isSelected {
                     Circle().fill(.white).frame(width: 18, height: 18)
-                        .overlay(Circle().stroke(.cyan, lineWidth: 2))
+                        .overlay(Circle().stroke(WidgetSyntaxTheme.aqua, lineWidth: 2))
                         .offset(x: 7, y: 7)
                         .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
                 }
