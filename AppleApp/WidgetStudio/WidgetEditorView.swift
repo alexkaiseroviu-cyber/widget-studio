@@ -54,6 +54,8 @@ struct WidgetEditorView: View {
             }
             .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
         }
+        .background(WidgetSyntaxTheme.canvas)
+        .tint(WidgetSyntaxTheme.violet)
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
