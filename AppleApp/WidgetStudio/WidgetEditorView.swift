@@ -55,7 +55,8 @@ struct WidgetEditorView: View {
             .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
         }
         .background(WidgetSyntaxTheme.canvas)
-        .tint(WidgetSyntaxTheme.violet)
+        .foregroundStyle(WidgetSyntaxTheme.primaryText)
+        .tint(WidgetSyntaxTheme.primaryAccentText)
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -235,7 +236,7 @@ struct WidgetEditorView: View {
             HStack {
                 Text("INSPECTOR").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 Spacer()
-                Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(WidgetSyntaxTheme.aqua)
+                Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(WidgetSyntaxTheme.secondaryAccentText)
             }
             HStack(spacing: 8) {
                 Button("Save Style", systemImage: "plus") {
