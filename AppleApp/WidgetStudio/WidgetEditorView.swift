@@ -123,6 +123,7 @@ struct WidgetEditorView: View {
                             checkpoint()
                             document.family = family
                             commitAndSave()
+                            WidgetSyntaxFeedback.selection()
                         }
                     )) {
                         ForEach(WidgetFamily.allCases, id: \.rawValue) { family in
@@ -775,7 +776,7 @@ struct WidgetEditorView: View {
 
     private func addShape() {
         checkpoint()
-        let item = DesignElement(kind: .shape, frame: .init(x: 0.18, y: 0.38, width: 0.64, height: 0.3), style: ElementStyle(fill: .linearGradient(stops: [.init(location: 0, hex: "#673AB7"), .init(location: 1, hex: "#03A9F4")], angleDegrees: 35), foregroundHex: "#673AB7", cornerRadius: 20))
+        let item = DesignElement(kind: .shape, frame: .init(x: 0.18, y: 0.38, width: 0.64, height: 0.3), style: ElementStyle(fill: .linearGradient(stops: [.init(location: 0, hex: "#6C63FF"), .init(location: 1, hex: "#39D6C5")], angleDegrees: 35), foregroundHex: "#6C63FF", cornerRadius: 20))
         document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
@@ -858,14 +859,14 @@ struct WidgetEditorView: View {
 
     private func addSymbol() {
         checkpoint()
-        let item = DesignElement(kind: .symbol, frame: .init(x: 0.38, y: 0.38, width: 0.24, height: 0.24), content: "star.fill", style: ElementStyle(foregroundHex: "#FFD166"))
+        let item = DesignElement(kind: .symbol, frame: .init(x: 0.38, y: 0.38, width: 0.24, height: 0.24), content: "star.fill", style: ElementStyle(foregroundHex: "#FF6B5E"))
         document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addProgress(kind: ElementKind) {
         checkpoint()
         let item = DesignElement(kind: kind, frame: .init(x: 0.2, y: 0.42, width: 0.6, height: 0.16),
-                                 content: "0.65", style: ElementStyle(foregroundHex: "#38D9FF"))
+                                 content: "0.65", style: ElementStyle(foregroundHex: "#39D6C5"))
         document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
@@ -961,14 +962,14 @@ struct WidgetEditorView: View {
 
     private func toggleVisibility(_ id: UUID) {
         guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
-        checkpoint(); document.elements[index].isVisible.toggle(); commitAndSave()
+        checkpoint(); document.elements[index].isVisible.toggle(); commitAndSave(); WidgetSyntaxFeedback.selection()
     }
 
     private func moveLayer(_ id: UUID, direction: Int) {
         guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
         let destination = index + direction
         guard document.elements.indices.contains(destination) else { return }
-        checkpoint(); document.elements.swapAt(index, destination); commitAndSave()
+        checkpoint(); document.elements.swapAt(index, destination); commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func duplicate(_ id: UUID) {
@@ -977,7 +978,7 @@ struct WidgetEditorView: View {
         var copy = document.elements[index]; copy.id = UUID(); copy.groupID = nil
         copy.frame.x = min(1 - copy.frame.width, copy.frame.x + 0.04)
         copy.frame.y = min(1 - copy.frame.height, copy.frame.y + 0.04)
-        document.elements.insert(copy, at: index + 1); selectedID = copy.id; commitAndSave()
+        document.elements.insert(copy, at: index + 1); selectedID = copy.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
     }
 
     private func delete(_ id: UUID) {
