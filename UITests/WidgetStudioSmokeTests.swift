@@ -42,9 +42,9 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(solidBackground.isHittable, "The Solid background option should be visible and interactive when the editor opens.")
         XCTAssertTrue(gradientBackground.isHittable, "The Gradient background option should be visible and interactive when the editor opens.")
         // The toolbar and global background inspector are pinned outside the scrolling workspace.
-        XCTAssertTrue(app.frame.contains(backgroundHeading.frame), "The background heading should be inside the app's visible screen.")
-        XCTAssertTrue(app.frame.contains(solidBackground.frame), "The Solid option should be inside the app's visible screen.")
-        XCTAssertTrue(app.frame.contains(gradientBackground.frame), "The Gradient option should be inside the app's visible screen.")
+        XCTAssertTrue(app.frame.contains(backgroundHeading.frame), "The background heading should be inside the app's visible screen. app=\(app.frame) heading=\(backgroundHeading.frame)")
+        XCTAssertTrue(app.frame.contains(solidBackground.frame), "The Solid option should be inside the app's visible screen. app=\(app.frame) solid=\(solidBackground.frame)")
+        XCTAssertTrue(app.frame.contains(gradientBackground.frame), "The Gradient option should be inside the app's visible screen. app=\(app.frame) gradient=\(gradientBackground.frame) solid=\(solidBackground.frame)")
 
         XCTAssertFalse(editorScrollView.frame.contains(backgroundHeading.frame), "The canvas background heading should remain outside the vertically scrolling workspace.")
         XCTAssertFalse(editorScrollView.frame.contains(solidBackground.frame), "The Solid option should remain outside the vertically scrolling workspace.")
