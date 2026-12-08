@@ -85,10 +85,11 @@ struct WidgetDevicePreviewStudio: View {
                 GeometryReader { geometry in
                     let maxWidth = min(geometry.size.width - 36, device == .iPhone ? 330 : 520)
                     let maxHeight = geometry.size.height - 12
-                    DeviceMockupFrame(device: device, environment: environment) {
+                    let mockupHeight = device == .iPhone ? min(maxHeight, 620) : min(maxHeight, maxWidth * 0.72)
+                    DeviceMockupFrame(device: device) {
                         previewSurface
                     }
-                    .frame(width: maxWidth, height: min(maxHeight, device == .iPhone ? 620 : 520))
+                    .frame(width: maxWidth, height: mockupHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .padding(.horizontal, 8)
@@ -297,7 +298,6 @@ struct WidgetDevicePreviewStudio: View {
 
 private struct DeviceMockupFrame<Content: View>: View {
     let device: DevicePreviewDevice
-    let environment: DevicePreviewEnvironment
     @ViewBuilder let content: Content
 
     var body: some View {
