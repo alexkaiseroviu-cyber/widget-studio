@@ -80,6 +80,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["device-preview-environment"].exists)
         XCTAssertTrue(app.segmentedControls["device-preview-device"].exists)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "device-preview-widget").firstMatch.exists)
+        attachScreenshot(of: app, named: "05-device-preview-studio")
 
         app.buttons["Lock Screen"].tap()
         XCTAssertTrue(app.staticTexts["9:41"].firstMatch.waitForExistence(timeout: 3))
