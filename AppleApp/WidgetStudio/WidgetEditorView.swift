@@ -1051,7 +1051,7 @@ private struct WidgetLayerRowVisual: View {
 
     private var layerIcon: some View {
         Image(systemName: iconName)
-            .foregroundStyle(isSelected ? Color.cyan : Color.secondary)
+            .foregroundStyle(isSelected ? WidgetSyntaxTheme.silver : Color.secondary)
     }
 
     private var layerTitle: some View {
@@ -1072,7 +1072,7 @@ private struct WidgetLayerRowVisual: View {
 
     private var selectionOutline: some View {
         RoundedRectangle(cornerRadius: 10)
-            .stroke(isSelected ? Color.cyan.opacity(0.7) : Color.clear, lineWidth: 1)
+            .stroke(isSelected ? WidgetSyntaxTheme.silver.opacity(0.7) : Color.clear, lineWidth: 1)
     }
 }
 
