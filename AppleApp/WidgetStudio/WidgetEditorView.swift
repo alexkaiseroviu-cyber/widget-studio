@@ -14,6 +14,7 @@ struct WidgetEditorView: View {
     @State private var isImportingPhoto = false
     @State private var photoImportError: String?
     @State private var showingSaveStylePrompt = false
+    @State private var showingDevicePreview = false
     @State private var newStyleName = "My Style"
     let onSave: (WidgetDesignDocument) -> Void
 
@@ -67,8 +68,16 @@ struct WidgetEditorView: View {
         .tint(WidgetSyntaxTheme.primaryAccentText)
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showingDevicePreview) {
+            WidgetDevicePreviewStudio(document: document)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { showingDevicePreview = true; WidgetSyntaxFeedback.lightImpact() } label: {
+                    Label("Preview", systemImage: "iphone.gen3")
+                }
+                .accessibilityIdentifier("editor-device-preview")
+                .accessibilityHint("Preview this widget inside iPhone and iPad mockups.")
                 Button { undo(); WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "arrow.uturn.backward") }
                     .keyboardShortcut("z", modifiers: .command)
                     .accessibilityLabel("Undo")
@@ -1076,7 +1085,7 @@ private struct WidgetLayerRowVisual: View {
     }
 }
 
-private struct WidgetCanvas: View {
+struct WidgetCanvas: View {
     @Binding var document: WidgetDesignDocument
     @Binding var selectedID: UUID?
     let cornerRadius: CGFloat
