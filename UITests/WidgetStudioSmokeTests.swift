@@ -2,6 +2,18 @@ import XCTest
 
 final class WidgetStudioSmokeTests: XCTestCase {
     @MainActor
+    func testFeedbackPreferencesExposeIndependentSoundAndHapticControls() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let preferences = app.buttons["Feedback preferences"]
+        XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+        preferences.tap()
+
+        XCTAssertTrue(app.switches["System sound effects"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.switches["Haptic feedback"].exists)
+    }
+
     func testCreateBlankWidgetAndOpenEditor() {
         let app = XCUIApplication()
         app.launch()
