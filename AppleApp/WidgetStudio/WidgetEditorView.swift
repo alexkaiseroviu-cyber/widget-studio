@@ -68,7 +68,7 @@ struct WidgetEditorView: View {
         .tint(WidgetSyntaxTheme.primaryAccentText)
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showingDevicePreview) {
+        .fullScreenCover(isPresented: $showingDevicePreview) {
             WidgetDevicePreviewStudio(document: document)
         }
         .toolbar {
