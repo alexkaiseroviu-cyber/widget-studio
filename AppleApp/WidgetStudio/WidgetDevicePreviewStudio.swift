@@ -145,7 +145,7 @@ struct WidgetDevicePreviewStudio: View {
             cornerRadius: CGFloat(family.previewCornerRadius),
             onGestureBegin: {}
         )
-        .aspectRatio(family.previewAspectRatio, contentMode: .fit)
+        .aspectRatio(CGFloat(family.previewAspectRatio), contentMode: .fit)
         .allowsHitTesting(false)
         .accessibilityIdentifier("device-preview-widget")
     }
