@@ -144,10 +144,10 @@ struct WidgetEditorView: View {
                     Label("Preview: \(document.family.displayName)", systemImage: "rectangle.on.rectangle")
                 }
                 .buttonStyle(.bordered)
-                Button { showingLayers.toggle() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
+                Button { showingLayers.toggle(); WidgetSyntaxFeedback.selection() } label: { Label("Layers", systemImage: "square.3.layers.3d") }
                     .accessibilityValue(showingLayers ? "Shown" : "Hidden")
                     .accessibilityHint("Shows or hides the layer list")
-                Button { showingInspector.toggle() } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
+                Button { showingInspector.toggle(); WidgetSyntaxFeedback.selection() } label: { Label("Inspector", systemImage: "slider.horizontal.3") }
                     .accessibilityValue(showingInspector ? "Shown" : "Hidden")
                     .accessibilityHint("Shows or hides editing controls for the selected layer")
             }
@@ -204,7 +204,7 @@ struct WidgetEditorView: View {
             .accessibilityLabel("Layer: \(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
             .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { selectedID = element.id }
+            .accessibilityAction { WidgetSyntaxFeedback.selection(); selectedID = element.id }
             .accessibilityAction(named: Text("Move layer forward")) {
                 moveLayer(element.id, direction: 1)
             }
@@ -251,6 +251,7 @@ struct WidgetEditorView: View {
                 Button("Save Style", systemImage: "plus") {
                     newStyleName = "My Style"
                     showingSaveStylePrompt = true
+                    WidgetSyntaxFeedback.lightImpact()
                 }
                 .buttonStyle(.bordered)
                 if !document.savedStyles.isEmpty {
@@ -525,6 +526,7 @@ struct WidgetEditorView: View {
                     document.background = .solid(hex: backgroundGradientStopHex(document.background, stop: 0, fallback: "#111318"))
                 }
                 commitAndSave()
+                WidgetSyntaxFeedback.selection()
             }
         )
     }
@@ -620,6 +622,7 @@ struct WidgetEditorView: View {
                     document.elements[index].style.fill = .solid(hex: shapeGradientStopHex(for: index, stop: 0))
                 }
                 commitAndSave()
+                WidgetSyntaxFeedback.selection()
             }
         )
     }
@@ -665,6 +668,7 @@ struct WidgetEditorView: View {
                 checkpoint()
                 document.elements[index].textAlignment = value
                 commitAndSave()
+                WidgetSyntaxFeedback.selection()
             }
         )
     }
@@ -709,13 +713,13 @@ struct WidgetEditorView: View {
 
     private func imageModeBinding(for index: Int) -> Binding<ImageContentMode> {
         Binding(get: { document.elements[index].imageContentMode ?? .fill }, set: { value in
-            checkpoint(); document.elements[index].imageContentMode = value; commitAndSave()
+            checkpoint(); document.elements[index].imageContentMode = value; commitAndSave(); WidgetSyntaxFeedback.selection()
         })
     }
 
     private func imageAlignmentBinding(for index: Int) -> Binding<ImageAlignment> {
         Binding(get: { document.elements[index].imageAlignment ?? .center }, set: { value in
-            checkpoint(); document.elements[index].imageAlignment = value; commitAndSave()
+            checkpoint(); document.elements[index].imageAlignment = value; commitAndSave(); WidgetSyntaxFeedback.selection()
         })
     }
 
@@ -767,6 +771,7 @@ struct WidgetEditorView: View {
         document.savedStyles.removeAll { $0.name.caseInsensitiveCompare(name) == .orderedSame }
         document.savedStyles.append(preset)
         commitAndSave()
+        WidgetSyntaxFeedback.success()
     }
 
     private func applySavedStyle(_ preset: SavedStyle, to index: Int) {
@@ -774,6 +779,7 @@ struct WidgetEditorView: View {
         checkpoint()
         document.elements[index].style = preset.style
         commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func commitAndSave() { document.updatedAt = .now; onSave(document) }
@@ -933,6 +939,7 @@ struct WidgetEditorView: View {
                 checkpoint()
                 document.elements[index].content = WidgetChartData.encode(type: value, valuesText: WidgetChartData.valuesText(from: document.elements[index].content))
                 commitAndSave()
+                WidgetSyntaxFeedback.selection()
             }
         )
     }
@@ -1117,7 +1124,7 @@ struct WidgetCanvas: View {
                     radius: element.style.shadowRadius,
                     x: element.style.shadowX, y: element.style.shadowY)
             .contentShape(Rectangle())
-            .onTapGesture { selectedID = element.id }
+            .onTapGesture { WidgetSyntaxFeedback.selection(); selectedID = element.id }
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
             .overlay {
                 if isSelected {
