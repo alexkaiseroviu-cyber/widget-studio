@@ -79,7 +79,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Device Preview"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.segmentedControls["device-preview-environment"].exists)
         XCTAssertTrue(app.segmentedControls["device-preview-device"].exists)
-        XCTAssertTrue(app.otherElements["device-preview-widget"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "device-preview-widget").firstMatch.exists)
 
         app.buttons["Lock Screen"].tap()
         XCTAssertTrue(app.staticTexts["9:41"].firstMatch.waitForExistence(timeout: 3))
