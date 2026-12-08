@@ -14,6 +14,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.switches["Haptic feedback"].exists)
     }
 
+    @MainActor
     func testCreateBlankWidgetAndOpenEditor() {
         let app = XCUIApplication()
         app.launch()
