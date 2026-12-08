@@ -148,7 +148,7 @@ struct WidgetDevicePreviewStudio: View {
             onAddShape: {},
             onAddSymbol: {}
         )
-        .aspectRatio(family.previewAspectRatio, contentMode: .fit)
+        .aspectRatio(CGFloat(family.previewAspectRatio), contentMode: .fit)
         .allowsHitTesting(false)
         .accessibilityIdentifier("device-preview-widget")
     }
@@ -298,7 +298,12 @@ struct WidgetDevicePreviewStudio: View {
 
 private struct DeviceMockupFrame<Content: View>: View {
     let device: DevicePreviewDevice
-    @ViewBuilder let content: Content
+    let content: Content
+
+    init(device: DevicePreviewDevice, @ViewBuilder content: () -> Content) {
+        self.device = device
+        self.content = content()
+    }
 
     var body: some View {
         ZStack {
