@@ -56,6 +56,34 @@ final class WidgetStudioSmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyCanvasQuickStartAddsTextLayer() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let quickStartText = app.buttons["empty-canvas-add-text"]
+        XCTAssertTrue(quickStartText.waitForExistence(timeout: 10), "An empty canvas should offer a direct Text quick-start action.")
+        XCTAssertTrue(quickStartText.isHittable, "The empty-canvas quick-start action should be visible and interactive.")
+        quickStartText.tap()
+
+        XCTAssertTrue(
+            app.buttons["Layer: Your text"].waitForExistence(timeout: 5),
+            "The quick-start action should create and select the first text layer."
+        )
+    }
+
+    @MainActor
     func testAddTextLayerUndoAndRedo() {
         let app = XCUIApplication()
         app.launch()
