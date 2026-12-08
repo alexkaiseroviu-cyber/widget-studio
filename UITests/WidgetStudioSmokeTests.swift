@@ -20,16 +20,23 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertNotNil(originalSound, "The sound preference should expose its switch value.")
         XCTAssertNotNil(originalHaptics, "The haptic preference should expose its switch value.")
 
-        sound.tap()
+        // Tap the native switch control at the trailing edge of each Toggle row.
+        // XCUI's default center tap lands on the label in a Form row on this
+        // simulator, which does not activate the switch control itself.
+        let tapSwitch = { (element: XCUIElement) in
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+
+        tapSwitch(sound)
         XCTAssertNotEqual(sound.value as? String, originalSound, "Changing sound should update its own setting.")
         XCTAssertEqual(haptics.value as? String, originalHaptics, "Changing sound must not change haptics.")
 
-        haptics.tap()
+        tapSwitch(haptics)
         XCTAssertNotEqual(haptics.value as? String, originalHaptics, "Changing haptics should update its own setting.")
 
         // Restore the original settings so this test is repeatable on shared CI simulators.
-        haptics.tap()
-        sound.tap()
+        tapSwitch(haptics)
+        tapSwitch(sound)
         XCTAssertEqual(sound.value as? String, originalSound)
         XCTAssertEqual(haptics.value as? String, originalHaptics)
 
