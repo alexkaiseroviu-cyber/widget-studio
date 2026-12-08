@@ -56,6 +56,41 @@ final class WidgetStudioSmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testDevicePreviewStudioOpensAndSwitchesEnvironments() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let previewButton = app.buttons["editor-device-preview"]
+        XCTAssertTrue(previewButton.waitForExistence(timeout: 10))
+        previewButton.tap()
+
+        XCTAssertTrue(app.navigationBars["Device Preview"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls["device-preview-device"].exists)
+        XCTAssertTrue(app.segmentedControls["device-preview-environment"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "device-preview-widget").firstMatch.exists)
+        attachScreenshot(of: app, named: "05-device-preview-studio")
+
+        app.buttons["Lock Screen"].tap()
+        XCTAssertTrue(app.staticTexts["9:41"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["StandBy"].tap()
+        XCTAssertTrue(app.buttons["device-preview-close"].exists)
+        app.buttons["device-preview-close"].tap()
+        XCTAssertTrue(app.buttons["editor-device-preview"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testAddTextLayerUndoAndRedo() {
         let app = XCUIApplication()
         app.launch()
