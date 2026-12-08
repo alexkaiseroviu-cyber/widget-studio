@@ -110,6 +110,7 @@ struct WidgetEditorView: View {
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { addText() } label: { Label("Text", systemImage: "textformat") }
+                    .accessibilityIdentifier("editor-toolbar-add-text")
                 Button { addShape() } label: { Label("Shape", systemImage: "square") }
                 Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
                 Button { addProgress(kind: .progress) } label: { Label("Progress", systemImage: "chart.bar") }
