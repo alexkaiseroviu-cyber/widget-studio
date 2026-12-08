@@ -153,7 +153,7 @@ struct WidgetDevicePreviewStudio: View {
     private var homeScreen: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: "#273D70"), Color(hex: "#101A35"), Color(hex: "#080D1B")],
+                colors: [Color(hex: "#202428"), Color(hex: "#0D0F11"), Color(hex: "#050607")],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -189,10 +189,10 @@ struct WidgetDevicePreviewStudio: View {
                 appIconGrid
                     .padding(.horizontal, 22)
                 HStack(spacing: 18) {
-                    appIcon("phone.fill", color: "#4CBA78")
-                    appIcon("envelope.fill", color: "#4C91E8")
-                    appIcon("safari.fill", color: "#5CA8F4")
-                    appIcon("music.note", color: "#E85A75")
+                    appIcon("phone.fill", color: "#A7AFB7")
+                    appIcon("envelope.fill", color: "#A7AFB7")
+                    appIcon("safari.fill", color: "#A7AFB7")
+                    appIcon("music.note", color: "#A7AFB7")
                 }
                 .padding(12)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
@@ -204,7 +204,7 @@ struct WidgetDevicePreviewStudio: View {
 
     private var lockScreen: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: "#243A63"), Color(hex: "#12182C"), Color(hex: "#080D19")], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color(hex: "#1B1F23"), Color(hex: "#0D0F11"), Color(hex: "#050607")], startPoint: .top, endPoint: .bottom)
             VStack(spacing: 0) {
                 HStack {
                     Text("9:41")
@@ -251,13 +251,13 @@ struct WidgetDevicePreviewStudio: View {
                 VStack(spacing: 8) {
                     Text(Date.now.formatted(.dateTime.hour().minute()))
                         .font(.system(size: 54, weight: .light, design: .rounded))
-                        .foregroundStyle(Color(hex: "#E65D67"))
+                        .foregroundStyle(WidgetSyntaxTheme.primaryText)
                     Text(Date.now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(0.7))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(hex: "#171719"), in: RoundedRectangle(cornerRadius: 22))
+                .background(Color(hex: "#111417"), in: RoundedRectangle(cornerRadius: 22))
 
                 widgetArtwork
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -269,16 +269,16 @@ struct WidgetDevicePreviewStudio: View {
     private var appIconGrid: some View {
         VStack(spacing: 16) {
             HStack {
-                appIcon("calendar", color: "#E75B60")
-                appIcon("photo.fill", color: "#4B9B7A")
-                appIcon("map.fill", color: "#5D9E73")
-                appIcon("clock.fill", color: "#8C8F9A")
+                appIcon("calendar", color: "#A7AFB7")
+                appIcon("photo.fill", color: "#A7AFB7")
+                appIcon("map.fill", color: "#A7AFB7")
+                appIcon("clock.fill", color: "#A7AFB7")
             }
             HStack {
-                appIcon("gearshape.fill", color: "#7B8491")
-                appIcon("folder.fill", color: "#4D9DD8")
-                appIcon("cloud.fill", color: "#5E9DE0")
-                appIcon("chart.bar.fill", color: "#8875CF")
+                appIcon("gearshape.fill", color: "#A7AFB7")
+                appIcon("folder.fill", color: "#A7AFB7")
+                appIcon("cloud.fill", color: "#A7AFB7")
+                appIcon("chart.bar.fill", color: "#A7AFB7")
             }
         }
     }
@@ -305,10 +305,10 @@ private struct DeviceMockupFrame<Content: View>: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: device == .iPhone ? 42 : 30)
-                .fill(Color(hex: "#050608"))
+                .fill(Color(hex: "#050607"))
                 .overlay {
                     RoundedRectangle(cornerRadius: device == .iPhone ? 42 : 30)
-                        .stroke(Color.white.opacity(0.28), lineWidth: 1)
+                        .stroke(WidgetSyntaxTheme.silver.opacity(0.55), lineWidth: 1)
                 }
                 .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
 
