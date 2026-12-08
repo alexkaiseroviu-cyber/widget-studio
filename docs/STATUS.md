@@ -1,36 +1,26 @@
 # WIDGET SYNTAX — development status
 
-Last updated: 2026-12-06 (post-merge audit)
+Last updated: 2026-12-08 (audit in progress)
 
-## Current verified snapshot
+## Current implementation snapshot
 
-Product branding is **WIDGET SYNTAX**. Repository and Xcode target names remain `WidgetStudio` for compatibility.
+Product branding is **WIDGET SYNTAX**. The product remains a native SwiftUI + WidgetKit iOS/iPadOS application in `alexkaiseroviu-cyber/widget-studio`.
 
-- Main branch: `aec4a2727f19c52a663cc20d8ac9c0c99e80bd9f` (verified merge commit for PR #34; post-merge workflow run #294 passed all three jobs).
-- PR #29 merged the CI isolation redesign; its three independent validation jobs passed.
-- PR #30 was a duplicate implementation and was closed as superseded by PR #29.
-- PR #31 is merged. It changes the WidgetKit timeline refresh policy from `.never` to a follow-up request after 15 minutes so date/clock snapshots are periodically regenerated. The system controls actual refresh timing and may defer requests.
-- PR #34 is merged. It checks in the complete Xcode Swift dependency resolution (`Package.resolved`) and restores/verifies that lockfile in build, simulator UI-test, and CodeQL jobs.
-- Post-merge workflow run #294 (`47720402257`) passed all three jobs on the PR #34 merge commit: lint/unit tests/iOS build, CodeQL analysis with the high/critical threshold, and iPhone simulator UI smoke test with diagnostics/evidence upload.
-- Final PR #31 workflow run #285 passed all three jobs on head `a0f44e47514df0b3a623dcd2d7a02ba6f690db64`: strict SwiftLint, 58 Swift package tests, dependency scan, XcodeGen/project resolution, iOS app and WidgetKit extension build, iPhone simulator UI smoke test with screenshot/diagnostic export, and CodeQL analysis with the high/critical threshold gate.
-- PR #28's responsive background inspector fix is merged. The simulator smoke test retains viewport containment and pinned-control assertions.
-
-## Latest verified change
-
-- Pull request: https://github.com/alexkaiseroviu-cyber/widget-studio/pull/31
-- Final validation: https://github.com/alexkaiseroviu-cyber/widget-studio/actions/runs/47644931896
-- Merge commit: `ce1db98fdf85b4a6241d60b2c38d2f85c226b600`
-- The timeline request is a best-effort refresh hint, not a guarantee of a 15-minute visible update. Physical-device refresh cadence remains unverified.
+- Latest implementation commit at this update: `92cf6667e151ba46d4308ac5adb6e99344690d0a`.
+- Feedback preferences use a toolbar button and a dedicated sheet. The previous toolbar-menu hit-testing defect is fixed; run #325 attempt 2 passed all five existing UI tests.
+- The feedback test now verifies independent sound/haptic changes and persistence. Run #326 is in progress.
+- Photo import uses ImageIO thumbnail decoding capped at 2048 pixels to reduce peak decoded-image memory. Run #327 is queued.
+- Supabase Storage RLS now compares owner-folder names case-insensitively. Migration `20261208220714_case_insensitive_storage_owner_policy` is applied to the existing Free-plan project and the four policies were re-read and verified. Runs #328 and #330 are queued.
+- The tracked `tmp/nonexistent` placeholder was removed.
+- The CodeQL job for run #325 was still running at this update. Do not mark the current baseline fully green until CodeQL and the latest source-change runs complete.
 
 ## Current audit findings and release boundaries
 
-- **Cloud ownership/integrity:** personal sync explicitly filters designs by the authenticated user; remote documents and asset metadata are validated before use. Supabase RLS remains the server-side authority.
-- **Secrets:** the app embeds a Supabase publishable key, not a service-role key. Never place a service-role key in the client.
-- **Dependency reproducibility:** the direct Supabase SDK version is pinned to 2.55.8. The complete Xcode Swift dependency graph is now committed in `Package.resolved`; CI restores it and fails if resolution changes it.
-- **Backend runtime:** migrations and client-side ownership checks are present, but authenticated multi-user RLS, Storage lifecycle, deletion propagation, and conflict resolution still require signed-in integration tests against the hosted project.
-- **Widget runtime:** simulator build and UI smoke tests pass. Real Home Screen/Lock Screen refresh cadence, App Group sharing, image rendering, and background refresh scheduling still require physical-device verification.
-- **Distribution:** bundle IDs and App Group values remain development placeholders. Apple Developer signing, provisioning, TestFlight, privacy disclosures, accessibility, and App Store release review remain outstanding.
-- **UI coverage:** current automated coverage includes 58 WidgetCore unit tests and one iPhone UI smoke test. iPad/split-view, Dynamic Type, VoiceOver on-device, image-import UX, undo/redo interaction, and signed-in cloud flows need broader coverage.
+- **CI evidence:** run #325 attempt 2 passed strict SwiftLint, Swift package tests, dependency lockfile verification, Trivy HIGH/CRITICAL dependency scan, iOS app and WidgetKit extension build, and five iPhone simulator UI tests with zero failures. CodeQL was still in progress. The expanded UI test and later source/migration changes have separate validation runs queued or in progress.
+- **Crash review:** no force-try, `fatalError`, `preconditionFailure`, or `as!` patterns were found by repository search. The passing simulator UI run contained no crash markers. This is not proof that all runtime crash paths are absent.
+- **Supabase:** the connected project is ACTIVE_HEALTHY on the Free plan. The case-insensitive owner-folder migration was applied and verified in `pg_policies`. The project advisor check surfaced five informational unused-index findings and no security finding in the returned results. Authenticated asset lifecycle tests, multi-account RLS isolation, and two-device conflict/offline tests remain outstanding.
+- **Widget runtime:** simulator builds and UI tests pass on the verified snapshot. Real Home Screen/Lock Screen rendering, App Group sharing, image rendering, WidgetKit refresh cadence, and background scheduling still require physical-device verification.
+- **Distribution:** bundle identifiers and App Group values remain development placeholders. Signing, provisioning, TestFlight, privacy disclosures, accessibility verification on-device, and App Store release review remain outstanding.
 
 Do not label the product release-ready based only on simulator CI. Preserve all UI containment and security assertions; fix underlying defects rather than weakening gates.
 
