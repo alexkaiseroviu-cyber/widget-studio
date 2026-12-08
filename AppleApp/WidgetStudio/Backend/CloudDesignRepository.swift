@@ -71,7 +71,7 @@ struct CloudDesignRepository {
             throw AssetFileStoreError.invalidAssetData
         }
         let userID = try await currentUserID()
-        let path = "\(userID.uuidString.lowercased())/\(asset.fileName)"
+        let path = "\(userID.uuidString)/\(asset.fileName)"
         try await client.storage.from("widget-assets").upload(
             path,
             data: data,
@@ -100,7 +100,7 @@ struct CloudDesignRepository {
     /// Objects are removed through the Storage API, never direct SQL.
     func collectUnusedAssets(referencedFileNames: Set<String>, olderThan cutoff: Date) async throws -> Int {
         let userID = try await currentUserID()
-        let ownerPrefix = "\(userID.uuidString.lowercased())/"
+        let ownerPrefix = "\(userID.uuidString)/"
         let referencedPaths = Set(referencedFileNames
             .filter { AssetFileStore.isManagedAssetFileName($0) }
             .map { ownerPrefix + $0 })
@@ -139,7 +139,7 @@ struct CloudDesignRepository {
             throw AssetFileStoreError.invalidFileName
         }
         let userID = try await currentUserID()
-        let path = "\(userID.uuidString.lowercased())/\(asset.fileName)"
+        let path = "\(userID.uuidString)/\(asset.fileName)"
         let data = try await client.storage.from("widget-assets").download(path: path)
         guard data.count <= AssetFileStore.maximumAssetBytes else {
             throw AssetFileStoreError.fileTooLarge(data.count)
