@@ -193,6 +193,7 @@ final class DesignStore {
 
     func insert(_ document: WidgetDesignDocument) {
         designs.insert(document, at: 0)
+        WidgetSyntaxFeedback.success()
         save()
         publish(document)
         scheduleAutomaticSync()
@@ -229,6 +230,7 @@ final class DesignStore {
         }
         saveDeletions()
         designs.remove(atOffsets: offsets)
+        WidgetSyntaxFeedback.destructive()
         save()
         if let latest = designs.first {
             publish(latest)
@@ -611,19 +613,22 @@ struct DesignLibraryView: View {
     @ToolbarContentBuilder
     private var libraryToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { showingTemplates = true } label: { Image(systemName: "square.grid.3x3") }
+            Button { showingTemplates = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "square.grid.3x3") }
                 .accessibilityLabel("Browse templates")
-            Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
+            Button { showingAccount = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "person.crop.circle") }
                 .accessibilityLabel("Account and cloud sync")
-            Button { showingNewDesign = true } label: { Image(systemName: "plus") }
+            Button { showingNewDesign = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Create blank widget")
             Menu {
                 Toggle("System sound effects", isOn: $soundEffectsEnabled)
+                    .accessibilityIdentifier("feedback-sound-toggle")
                 Toggle("Haptic feedback", isOn: $hapticsEnabled)
+                    .accessibilityIdentifier("feedback-haptics-toggle")
             } label: {
                 Image(systemName: "waveform")
             }
             .accessibilityLabel("Feedback preferences")
+            .accessibilityIdentifier("feedback-preferences-menu")
             .accessibilityHint("Controls editor sound effects and haptic feedback")
         }
     }
