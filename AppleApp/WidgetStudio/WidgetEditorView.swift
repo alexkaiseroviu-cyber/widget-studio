@@ -1169,6 +1169,7 @@ struct WidgetCanvas: View {
                     activeGestureID = element.id
                     gestureStartFrames[element.id] = element.frame
                     onGestureBegin()
+                    WidgetSyntaxFeedback.lightImpact()
                 }
                 if selectedID != element.id { selectedID = element.id }
                 guard let index = document.elements.firstIndex(where: { $0.id == element.id }),
