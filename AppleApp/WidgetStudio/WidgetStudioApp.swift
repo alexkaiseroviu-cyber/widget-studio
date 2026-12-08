@@ -530,7 +530,7 @@ struct DesignLibraryView: View {
                     Label(publicationMessage,
                           systemImage: publicationMessage.hasPrefix("Latest design") ? "checkmark.circle" : "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(publicationMessage.hasPrefix("Latest design") ? .green : .orange)
+                        .foregroundStyle(publicationMessage.hasPrefix("Latest design") ? WidgetSyntaxTheme.positive : WidgetSyntaxTheme.negative)
                 }
             }
             if store.isCloudSyncing || store.cloudMessage != nil {
@@ -540,7 +540,7 @@ struct DesignLibraryView: View {
                             ProgressView()
                         } else {
                             Image(systemName: store.cloudMessage?.hasPrefix("Synced ") == true ? "checkmark.icloud" : "exclamationmark.icloud")
-                                .foregroundStyle(store.cloudMessage?.hasPrefix("Synced ") == true ? .green : .orange)
+                                .foregroundStyle(store.cloudMessage?.hasPrefix("Synced ") == true ? WidgetSyntaxTheme.positive : WidgetSyntaxTheme.negative)
                         }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(store.isCloudSyncing ? "Syncing designs…" : (store.cloudMessage ?? "Cloud sync"))
@@ -759,13 +759,13 @@ struct TemplatePickerSheet: View {
                 } label: {
                     HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(hex: "#24263B"))
+                            .fill(WidgetSyntaxTheme.elevatedSurface)
                             .frame(width: 58, height: 58)
-                            .overlay(Image(systemName: icon(for: template.family)).foregroundStyle(.cyan))
+                            .overlay(Image(systemName: icon(for: template.family)).foregroundStyle(WidgetSyntaxTheme.silver))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(template.title).font(.headline).foregroundStyle(.primary)
                             Text(template.subtitle).font(.caption).foregroundStyle(.secondary)
-                            Text(template.family.rawValue).font(.caption2).foregroundStyle(.cyan)
+                            Text(template.family.rawValue).font(.caption2).foregroundStyle(WidgetSyntaxTheme.silver)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
