@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 import PhotosUI
 import UIKit
+import ImageIO
 import WidgetCore
 
 struct WidgetEditorView: View {
@@ -801,21 +802,27 @@ struct WidgetEditorView: View {
         defer { isImportingPhoto = false; selectedPhoto = nil }
         do {
             guard let source = try await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: source) else {
+                  let imageSource = CGImageSourceCreateWithData(source as CFData, nil) else {
                 throw PhotoImportError.invalidImage
             }
-            // Normalize orientation and cap decoded dimensions before JPEG encoding.
-            // Quality-only compression can leave very large camera images oversized.
-            let sourcePixels = CGSize(width: image.size.width * image.scale,
-                                      height: image.size.height * image.scale)
-            guard sourcePixels.width.isFinite, sourcePixels.height.isFinite,
-                  sourcePixels.width > 0, sourcePixels.height > 0 else {
+            // Decode a transformed thumbnail instead of drawing the full-resolution
+            // camera image into a bitmap. This bounds decoded memory on high-megapixel
+            // photos while preserving EXIF orientation before JPEG encoding.
+            let thumbnailOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 2048,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+                imageSource,
+                0,
+                thumbnailOptions as CFDictionary
+            ) else {
                 throw PhotoImportError.invalidImage
             }
-            let maximumDimension: CGFloat = 2048
-            let resizeFactor = min(1, maximumDimension / max(sourcePixels.width, sourcePixels.height))
-            let outputSize = CGSize(width: max(1, (sourcePixels.width * resizeFactor).rounded()),
-                                    height: max(1, (sourcePixels.height * resizeFactor).rounded()))
+            let image = UIImage(cgImage: thumbnail, scale: 1, orientation: .up)
+            let outputSize = CGSize(width: CGFloat(thumbnail.width), height: CGFloat(thumbnail.height))
             let rendererFormat = UIGraphicsImageRendererFormat()
             rendererFormat.scale = 1
             rendererFormat.opaque = true
