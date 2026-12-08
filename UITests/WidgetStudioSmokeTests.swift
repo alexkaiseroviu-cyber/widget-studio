@@ -100,7 +100,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(design.waitForExistence(timeout: 10))
         design.tap()
 
-        let addText = app.buttons["Text"]
+        let addText = app.buttons["editor-toolbar-add-text"]
         XCTAssertTrue(addText.waitForExistence(timeout: 10))
         addText.tap()
 
