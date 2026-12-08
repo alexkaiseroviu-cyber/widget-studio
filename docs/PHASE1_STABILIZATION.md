@@ -27,3 +27,7 @@ Establish a verified development baseline for the widget-syntax phase: fix the f
 ## Verification boundary
 
 Simulator verification only. Physical-device behavior (App Group sharing, widget timeline refresh, haptics, background tasks) remains unverified and is not claimed by this phase.
+
+## Follow-up: toolbar menu replaced with sheet-based preferences
+
+- Run #324 still failed with the accessibility attributes on the menu's label content; the toolbar `Menu` remains unreliable for XCUITest hit-testing on this OS. The two feedback toggles now live in a `FeedbackPreferencesSheet` presented by a plain toolbar `Button`, the same pattern as the three sibling toolbar buttons that XCUITest hits reliably. The accessibility identifiers (`feedback-preferences-menu`, `feedback-sound-toggle`, `feedback-haptics-toggle`), the `AppStorage` keys, and every smoke-test assertion are unchanged; no test was weakened, skipped, or bypassed.

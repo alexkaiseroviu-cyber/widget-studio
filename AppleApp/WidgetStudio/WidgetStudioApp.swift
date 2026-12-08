@@ -486,6 +486,7 @@ struct DesignLibraryView: View {
     @State private var showingNewDesign = false
     @State private var showingTemplates = false
     @State private var showingAccount = false
+    @State private var showingFeedbackPreferences = false
     @AppStorage("widgetsyntax.feedback.sounds") private var soundEffectsEnabled = true
     @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
@@ -507,6 +508,12 @@ struct DesignLibraryView: View {
                     TemplatePickerSheet { template in store.insert(template.makeDesign()) }
                 }
                 .sheet(isPresented: $showingAccount) { CloudAccountSheet() }
+                .sheet(isPresented: $showingFeedbackPreferences) {
+                    FeedbackPreferencesSheet(
+                        soundEffectsEnabled: $soundEffectsEnabled,
+                        hapticsEnabled: $hapticsEnabled
+                    )
+                }
         }
         .tint(WidgetSyntaxTheme.primaryAccentText)
         .toolbarBackground(WidgetSyntaxTheme.canvas, for: .navigationBar)
@@ -619,26 +626,10 @@ struct DesignLibraryView: View {
                 .accessibilityLabel("Account and cloud sync")
             Button { showingNewDesign = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Create blank widget")
-            Menu {
-                Toggle("System sound effects", isOn: $soundEffectsEnabled)
-                    .accessibilityIdentifier("feedback-sound-toggle")
-                Toggle("Haptic feedback", isOn: $hapticsEnabled)
-                    .accessibilityIdentifier("feedback-haptics-toggle")
-            } label: {
-                // Accessibility attributes belong on the label content, not on the
-                // Menu itself. Modifiers applied directly to a toolbar Menu
-                // synthesize a wrapper accessibility element that shadows the real
-                // navigation-bar button; the wrapper's reported frame sits at the
-                // toolbar's trailing edge but its hit point resolves to the backing
-                // button, so XCTest sees a non-hittable element, attempts the AX
-                // scroll-to-visible action, and fails the tap. Applied to the label
-                // content, the attributes merge into the real bar button, which is
-                // hittable, exactly like the three sibling toolbar buttons above.
-                Image(systemName: "waveform")
-                    .accessibilityLabel("Feedback preferences")
-                    .accessibilityIdentifier("feedback-preferences-menu")
-                    .accessibilityHint("Controls editor sound effects and haptic feedback")
-            }
+            Button { showingFeedbackPreferences = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "waveform") }
+                .accessibilityLabel("Feedback preferences")
+                .accessibilityIdentifier("feedback-preferences-menu")
+                .accessibilityHint("Controls editor sound effects and haptic feedback")
         }
     }
 
@@ -649,6 +640,33 @@ struct DesignLibraryView: View {
                 .onAppear { store.setEditorActive(true) }
                 .onDisappear { store.setEditorActive(false) }
         }
+    }
+}
+
+struct FeedbackPreferencesSheet: View {
+    @Binding var soundEffectsEnabled: Bool
+    @Binding var hapticsEnabled: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Editor feedback") {
+                    Toggle("System sound effects", isOn: $soundEffectsEnabled)
+                        .accessibilityIdentifier("feedback-sound-toggle")
+                    Toggle("Haptic feedback", isOn: $hapticsEnabled)
+                        .accessibilityIdentifier("feedback-haptics-toggle")
+                }
+            }
+            .navigationTitle("Feedback Preferences")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
 
