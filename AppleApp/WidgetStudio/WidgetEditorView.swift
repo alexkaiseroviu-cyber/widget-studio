@@ -38,7 +38,15 @@ struct WidgetEditorView: View {
                     .frame(width: viewport.size.width)
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
-                        WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
+                        WidgetCanvas(
+                            document: $document,
+                            selectedID: $selectedID,
+                            cornerRadius: canvasCornerRadius,
+                            onGestureBegin: checkpoint,
+                            onAddText: addText,
+                            onAddShape: addShape,
+                            onAddSymbol: addSymbol
+                        )
                             .aspectRatio(canvasAspect, contentMode: .fit)
                             .frame(maxWidth: 520)
                             .padding(.horizontal)
@@ -102,6 +110,7 @@ struct WidgetEditorView: View {
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { addText() } label: { Label("Text", systemImage: "textformat") }
+                    .accessibilityIdentifier("editor-toolbar-add-text")
                 Button { addShape() } label: { Label("Shape", systemImage: "square") }
                 Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
                 Button { addProgress(kind: .progress) } label: { Label("Progress", systemImage: "chart.bar") }
@@ -1072,6 +1081,9 @@ private struct WidgetCanvas: View {
     @Binding var selectedID: UUID?
     let cornerRadius: CGFloat
     let onGestureBegin: () -> Void
+    let onAddText: () -> Void
+    let onAddShape: () -> Void
+    let onAddSymbol: () -> Void
     @State private var activeGestureID: UUID?
     @State private var gestureStartFrames: [UUID: NormalizedRect] = [:]
 
@@ -1082,11 +1094,62 @@ private struct WidgetCanvas: View {
                 ForEach(document.elements) { element in
                     if element.isVisible { layer(element, canvasSize: geometry.size) }
                 }
+                if document.elements.isEmpty {
+                    emptyCanvasQuickStart
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(.white.opacity(0.12), lineWidth: 1))
             .shadow(color: .black.opacity(0.3), radius: 18, y: 10)
         }
+    }
+
+    private var emptyCanvasQuickStart: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "square.and.pencil")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(.white.opacity(0.9))
+            VStack(spacing: 4) {
+                Text("Start building your widget")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text("Add your first element to the canvas.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            HStack(spacing: 8) {
+                quickStartButton("Text", systemImage: "textformat", identifier: "empty-canvas-add-text", action: onAddText)
+                quickStartButton("Shape", systemImage: "square", identifier: "empty-canvas-add-shape", action: onAddShape)
+                quickStartButton("Symbol", systemImage: "star", identifier: "empty-canvas-add-symbol", action: onAddSymbol)
+            }
+        }
+        .padding(16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(.white.opacity(0.18), lineWidth: 1)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func quickStartButton(
+        _ title: String,
+        systemImage: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(WidgetSyntaxTheme.primaryAccentText, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
     @ViewBuilder private var background: some View {
