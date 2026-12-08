@@ -10,8 +10,35 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(preferences.waitForExistence(timeout: 5))
         preferences.tap()
 
-        XCTAssertTrue(app.switches["System sound effects"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.switches["Haptic feedback"].exists)
+        let sound = app.switches["feedback-sound-toggle"]
+        let haptics = app.switches["feedback-haptics-toggle"]
+        XCTAssertTrue(sound.waitForExistence(timeout: 3))
+        XCTAssertTrue(haptics.waitForExistence(timeout: 3))
+
+        let originalSound = sound.value as? String
+        let originalHaptics = haptics.value as? String
+        XCTAssertNotNil(originalSound, "The sound preference should expose its switch value.")
+        XCTAssertNotNil(originalHaptics, "The haptic preference should expose its switch value.")
+
+        sound.tap()
+        XCTAssertNotEqual(sound.value as? String, originalSound, "Changing sound should update its own setting.")
+        XCTAssertEqual(haptics.value as? String, originalHaptics, "Changing sound must not change haptics.")
+
+        haptics.tap()
+        XCTAssertNotEqual(haptics.value as? String, originalHaptics, "Changing haptics should update its own setting.")
+
+        // Restore the original settings so this test is repeatable on shared CI simulators.
+        haptics.tap()
+        sound.tap()
+        XCTAssertEqual(sound.value as? String, originalSound)
+        XCTAssertEqual(haptics.value as? String, originalHaptics)
+
+        app.buttons["Done"].tap()
+        preferences.tap()
+        XCTAssertEqual(app.switches["feedback-sound-toggle"].value as? String, originalSound,
+                       "Sound preference should persist after closing and reopening the sheet.")
+        XCTAssertEqual(app.switches["feedback-haptics-toggle"].value as? String, originalHaptics,
+                       "Haptic preference should persist after closing and reopening the sheet.")
     }
 
     @MainActor
