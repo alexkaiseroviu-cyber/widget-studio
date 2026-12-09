@@ -8,6 +8,8 @@ import WidgetCore
 struct WidgetEditorView: View {
     @State private var document: WidgetDesignDocument
     @State private var selectedID: UUID?
+    @State private var selectedLayerIDs: Set<UUID> = []
+    @State private var multiSelectionEnabled = false
     @State private var history = DesignHistory()
     @State private var showingLayers = true
     @State private var showingInspector = true
@@ -172,14 +174,53 @@ struct WidgetEditorView: View {
     }
 
     private var layerPanelHeader: some View {
-        HStack {
-            Text("LAYERS")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text("\(document.elements.count) items")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("LAYERS")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(document.elements.count) items")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button(multiSelectionEnabled ? "Done" : "Select Multiple") {
+                        multiSelectionEnabled.toggle()
+                        selectedLayerIDs = selectedID.map { [$0] } ?? []
+                    }
+                    .accessibilityIdentifier("editor-multi-select-toggle")
+                    if multiSelectionEnabled {
+                        Button("Group", systemImage: "square.3.layers.3d") { groupSelectedLayers() }
+                            .disabled(selectedLayerIDs.count < 2)
+                            .accessibilityIdentifier("editor-group-selection")
+                        Button("Ungroup", systemImage: "square.3.layers.3d.down.right") { ungroupSelectedLayers() }
+                            .disabled(!hasSelectedGroup)
+                            .accessibilityIdentifier("editor-ungroup-selection")
+                        Menu("Align") {
+                            Button("Left") { alignSelectedLayers(.left) }
+                            Button("Horizontal Center") { alignSelectedLayers(.horizontalCenter) }
+                            Button("Right") { alignSelectedLayers(.right) }
+                            Button("Top") { alignSelectedLayers(.top) }
+                            Button("Vertical Center") { alignSelectedLayers(.verticalCenter) }
+                            Button("Bottom") { alignSelectedLayers(.bottom) }
+                        }
+                        .disabled(selectedLayerIDs.count < 2)
+                        .accessibilityIdentifier("editor-align-selection")
+                        Menu("Distribute") {
+                            Button("Horizontally") { distributeSelectedLayers(.horizontal) }
+                            Button("Vertically") { distributeSelectedLayers(.vertical) }
+                        }
+                        .disabled(selectedLayerIDs.count < 3)
+                        .accessibilityIdentifier("editor-distribute-selection")
+                        Button("Delete", systemImage: "trash", role: .destructive) { deleteSelectedLayers() }
+                            .disabled(selectedLayerIDs.isEmpty)
+                            .accessibilityIdentifier("editor-delete-selection")
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
         }
     }
 
@@ -188,10 +229,10 @@ struct WidgetEditorView: View {
             iconName: icon(for: element.kind),
             title: element.content.isEmpty ? element.kind.rawValue.capitalized : element.content,
             isVisible: element.isVisible,
-            isSelected: selectedID == element.id,
+            isSelected: selectedLayerIDs.contains(element.id) || selectedID == element.id,
             onToggleVisibility: { toggleVisibility(element.id) }
         )
-        .onTapGesture { WidgetSyntaxFeedback.selection(); selectedID = element.id }
+        .onTapGesture { selectLayer(element.id) }
         let accessible = layerRowAccessibility(visual, element: element)
         return layerRowContextMenu(accessible, element: element)
     }
@@ -982,6 +1023,83 @@ struct WidgetEditorView: View {
                 commitAndSave()
             }
         )
+    }
+
+    private var hasSelectedGroup: Bool {
+        document.elements.contains { selectedLayerIDs.contains($0.id) && $0.groupID != nil }
+    }
+
+    private func selectLayer(_ id: UUID) {
+        WidgetSyntaxFeedback.selection()
+        if multiSelectionEnabled {
+            if selectedLayerIDs.contains(id) { selectedLayerIDs.remove(id) }
+            else { selectedLayerIDs.insert(id) }
+            selectedID = selectedLayerIDs.first
+        } else {
+            selectedID = id
+            selectedLayerIDs = [id]
+        }
+    }
+
+    private func groupSelectedLayers() {
+        let ids = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.map(\.id))
+        guard ids.count >= 2 else { return }
+        checkpoint()
+        let groupID = UUID()
+        for index in document.elements.indices where ids.contains(document.elements[index].id) {
+            document.elements[index].groupID = groupID
+        }
+        document.groups.removeAll { group in group.elementIDs.allSatisfy(ids.contains) }
+        let orderedIDs = document.elements.filter { ids.contains($0.id) }.map(\.id)
+        document.groups.append(DesignGroup(id: groupID, name: "Group", elementIDs: orderedIDs))
+        commitAndSave()
+        WidgetSyntaxFeedback.success()
+    }
+
+    private func ungroupSelectedLayers() {
+        let groupIDs = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.compactMap(\.groupID))
+        guard !groupIDs.isEmpty else { return }
+        checkpoint()
+        for index in document.elements.indices {
+            if let groupID = document.elements[index].groupID, groupIDs.contains(groupID) {
+                document.elements[index].groupID = nil
+            }
+        }
+        document.groups.removeAll { groupIDs.contains($0.id) }
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
+    }
+
+    private func alignSelectedLayers(_ alignment: EditorAlignment) {
+        guard selectedLayerIDs.count >= 2 else { return }
+        checkpoint()
+        document.elements = EditorLayoutOperations.align(document.elements, ids: selectedLayerIDs, to: alignment)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
+    }
+
+    private func distributeSelectedLayers(_ axis: EditorDistributionAxis) {
+        guard selectedLayerIDs.count >= 3 else { return }
+        checkpoint()
+        document.elements = EditorLayoutOperations.distribute(document.elements, ids: selectedLayerIDs, along: axis)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
+    }
+
+    private func deleteSelectedLayers() {
+        let ids = selectedLayerIDs
+        guard !ids.isEmpty else { return }
+        checkpoint()
+        let removedAssetIDs = Set(document.elements.filter { ids.contains($0.id) }.compactMap(\.assetID))
+        document.elements.removeAll { ids.contains($0.id) }
+        let referencedAssetIDs = Set(document.elements.compactMap(\.assetID))
+        document.assets.removeAll { removedAssetIDs.contains($0.id) && !referencedAssetIDs.contains($0.id) }
+        for index in document.groups.indices { document.groups[index].elementIDs.removeAll { ids.contains($0) } }
+        document.groups.removeAll { $0.elementIDs.isEmpty }
+        selectedLayerIDs.removeAll()
+        selectedID = nil
+        commitAndSave()
+        WidgetSyntaxFeedback.destructive()
     }
 
     private func toggleVisibility(_ id: UUID) {
