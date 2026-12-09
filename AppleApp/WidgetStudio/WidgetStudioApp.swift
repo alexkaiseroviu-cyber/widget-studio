@@ -322,7 +322,8 @@ final class DesignStore {
                         continue
                     }
                 }
-                if let assetStore {
+                if !local.assets.isEmpty {
+                    guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                     for asset in local.assets {
                         try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
                     }
@@ -336,15 +337,13 @@ final class DesignStore {
             var merged = Dictionary(uniqueKeysWithValues: designs
                 .filter { deletedDesigns[$0.id.uuidString] == nil }
                 .map { ($0.id, $0) })
-            if let assetStore {
-                for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil && !conflictedIDs.contains(remote.id) {
+            for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil && !conflictedIDs.contains(remote.id) && !remote.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
+                for asset in remote.assets {
                     try Task.checkCancellation()
-                    for asset in remote.assets {
-                        try Task.checkCancellation()
-                        if (try? assetStore.data(for: asset)) == nil {
-                            let bytes = try await cloud.downloadAsset(asset)
-                            _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
-                        }
+                    if (try? assetStore.data(for: asset)) == nil {
+                        let bytes = try await cloud.downloadAsset(asset)
+                        _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
                     }
                 }
             }
@@ -415,7 +414,8 @@ final class DesignStore {
     func keepLocalVersion(for id: UUID) async {
         guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
         do {
-            if let assetStore {
+            if !conflict.local.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                 for asset in conflict.local.assets {
                     try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
                 }
