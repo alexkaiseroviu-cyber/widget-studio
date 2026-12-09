@@ -29,6 +29,11 @@ struct WidgetEditorView: View {
 
     private var selectedIndex: Int? { document.elements.firstIndex { $0.id == selectedID } }
 
+    private var activeSelectionIDs: Set<UUID> {
+        if multiSelectionEnabled { return selectedLayerIDs }
+        return selectedID.map { Set([$0]) } ?? []
+    }
+
     var body: some View {
         GeometryReader { viewport in
             VStack(spacing: 12) {
@@ -131,7 +136,7 @@ struct WidgetEditorView: View {
                 }.disabled(importingPhoto)
                 Menu {
                     Button("Copy", systemImage: "doc.on.doc") { copySelectedLayers() }
-                        .disabled(selectedLayerIDs.isEmpty)
+                        .disabled(activeSelectionIDs.isEmpty)
                     Button("Paste", systemImage: "doc.on.clipboard") { pasteCopiedLayers() }
                         .disabled(copiedElements.isEmpty)
                     Button("Duplicate", systemImage: "plus.square.on.square") { duplicateSelectedLayers() }
@@ -1112,7 +1117,7 @@ struct WidgetEditorView: View {
     }
 
     private func deleteSelectedLayers() {
-        let ids = selectedLayerIDs
+        let ids = activeSelectionIDs
         guard !ids.isEmpty else { return }
         checkpoint()
         let removedAssetIDs = Set(document.elements.filter { ids.contains($0.id) }.compactMap(\.assetID))
@@ -1128,7 +1133,7 @@ struct WidgetEditorView: View {
     }
 
     private func copySelectedLayers() {
-        copiedElements = document.elements.filter { selectedLayerIDs.contains($0.id) }
+        copiedElements = document.elements.filter { activeSelectionIDs.contains($0.id) }
         WidgetSyntaxFeedback.selection()
     }
 
@@ -1162,8 +1167,8 @@ struct WidgetEditorView: View {
     }
 
     private func duplicateSelectedLayers() {
-        guard !selectedLayerIDs.isEmpty else { return }
-        copiedElements = document.elements.filter { selectedLayerIDs.contains($0.id) }
+        guard !activeSelectionIDs.isEmpty else { return }
+        copiedElements = document.elements.filter { activeSelectionIDs.contains($0.id) }
         pasteCopiedLayers()
     }
 
