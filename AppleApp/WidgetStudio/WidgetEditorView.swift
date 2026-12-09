@@ -1426,7 +1426,16 @@ struct WidgetCanvas: View {
             .onChanged { value in
                 if activeGestureID != element.id {
                     activeGestureID = element.id
-                    let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : Set([element.id])
+                    let movingIDs: Set<UUID>
+                    if selectedIDs.contains(element.id) {
+                        movingIDs = selectedIDs
+                    } else if multiSelectionEnabled {
+                        movingIDs = [element.id]
+                    } else {
+                        movingIDs = selectionIDs(for: element.id)
+                    }
+                    selectedIDs = movingIDs
+                    selectedID = element.id
                     for movingID in movingIDs {
                         if let selectedElement = document.elements.first(where: { $0.id == movingID }) {
                             gestureStartFrames[movingID] = selectedElement.frame
@@ -1434,10 +1443,6 @@ struct WidgetCanvas: View {
                     }
                     onGestureBegin()
                     WidgetSyntaxFeedback.lightImpact()
-                }
-                if selectedID != element.id {
-                    selectedID = element.id
-                    if !multiSelectionEnabled { selectedIDs = selectionIDs(for: element.id) }
                 }
                 let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : Set([element.id])
                 let starts = movingIDs.compactMap { id -> NormalizedRect? in
