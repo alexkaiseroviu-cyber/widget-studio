@@ -31,7 +31,12 @@ struct WidgetEditorView: View {
 
     private var activeSelectionIDs: Set<UUID> {
         if multiSelectionEnabled { return selectedLayerIDs }
-        return selectedID.map { Set([$0]) } ?? []
+        guard let selectedID,
+              let selectedElement = document.elements.first(where: { $0.id == selectedID }) else {
+            return []
+        }
+        guard let groupID = selectedElement.groupID else { return [selectedID] }
+        return Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
     }
 
     var body: some View {
