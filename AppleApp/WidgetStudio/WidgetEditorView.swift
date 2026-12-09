@@ -233,6 +233,16 @@ struct WidgetEditorView: View {
                         }
                         .disabled(selectedLayerIDs.count < 3)
                         .accessibilityIdentifier("editor-distribute-selection")
+                        Button("Send to Back", systemImage: "square.3.layers.3d.down.left") {
+                            reorderSelectedLayers(toFront: false)
+                        }
+                        .disabled(selectedLayerIDs.isEmpty)
+                        .accessibilityIdentifier("editor-send-to-back")
+                        Button("Bring to Front", systemImage: "square.3.layers.3d.up.right") {
+                            reorderSelectedLayers(toFront: true)
+                        }
+                        .disabled(selectedLayerIDs.isEmpty)
+                        .accessibilityIdentifier("editor-bring-to-front")
                         Button("Delete", systemImage: "trash", role: .destructive) { deleteSelectedLayers() }
                             .disabled(selectedLayerIDs.isEmpty)
                             .accessibilityIdentifier("editor-delete-selection")
@@ -1112,6 +1122,19 @@ struct WidgetEditorView: View {
         guard selectedLayerIDs.count >= 3 else { return }
         checkpoint()
         document.elements = EditorLayoutOperations.distribute(document.elements, ids: selectedLayerIDs, along: axis)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
+    }
+
+    private func reorderSelectedLayers(toFront: Bool) {
+        let ids = selectedLayerIDs
+        guard !ids.isEmpty else { return }
+        let selected = document.elements.filter { ids.contains($0.id) }
+        let unselected = document.elements.filter { !ids.contains($0.id) }
+        let reordered = toFront ? unselected + selected : selected + unselected
+        guard reordered != document.elements else { return }
+        checkpoint()
+        document.elements = reordered
         commitAndSave()
         WidgetSyntaxFeedback.lightImpact()
     }
