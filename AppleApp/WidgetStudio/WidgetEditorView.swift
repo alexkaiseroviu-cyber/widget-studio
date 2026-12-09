@@ -1051,7 +1051,11 @@ struct WidgetEditorView: View {
             selectedID = selectedLayerIDs.first
         } else {
             selectedID = id
-            selectedLayerIDs = [id]
+            if let groupID = document.elements.first(where: { $0.id == id })?.groupID {
+                selectedLayerIDs = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
+            } else {
+                selectedLayerIDs = [id]
+            }
         }
     }
 
@@ -1131,7 +1135,8 @@ struct WidgetEditorView: View {
     private func pasteCopiedLayers() {
         guard !copiedElements.isEmpty else { return }
         checkpoint()
-        let selectedGroupIDs = Set(copiedElements.compactMap(\.groupID))
+        let validGroupIDs = Set(document.groups.map(\.id))
+        let selectedGroupIDs = Set(copiedElements.compactMap(\.groupID)).intersection(validGroupIDs)
         var groupIDMap: [UUID: UUID] = [:]
         for groupID in selectedGroupIDs { groupIDMap[groupID] = UUID() }
         let copies = copiedElements.map { source -> DesignElement in
@@ -1319,7 +1324,11 @@ struct WidgetCanvas: View {
                     selectedID = selectedIDs.first
                 } else {
                     selectedID = element.id
-                    selectedIDs = [element.id]
+                    if let groupID = element.groupID {
+                        selectedIDs = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
+                    } else {
+                        selectedIDs = [element.id]
+                    }
                 }
             }
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
@@ -1341,7 +1350,14 @@ struct WidgetCanvas: View {
             .accessibilityLabel("\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
             .accessibilityValue(isSelected ? "Selected" : "Not selected")
             .accessibilityHint("Select this layer. Use custom actions to move or resize it without dragging.")
-            .accessibilityAction { selectedID = element.id }
+            .accessibilityAction {
+                selectedID = element.id
+                if let groupID = element.groupID {
+                    selectedIDs = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
+                } else {
+                    selectedIDs = [element.id]
+                }
+            }
             .accessibilityAction(named: Text("Move left")) { adjustFrame(element.id, dx: -0.025) }
             .accessibilityAction(named: Text("Move right")) { adjustFrame(element.id, dx: 0.025) }
             .accessibilityAction(named: Text("Move up")) { adjustFrame(element.id, dy: -0.025) }
@@ -1371,7 +1387,7 @@ struct WidgetCanvas: View {
             .onChanged { value in
                 if activeGestureID != element.id {
                     activeGestureID = element.id
-                    let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : [element.id]
+                    let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : Set([element.id])
                     for movingID in movingIDs {
                         if let selectedElement = document.elements.first(where: { $0.id == movingID }) {
                             gestureStartFrames[movingID] = selectedElement.frame
@@ -1401,7 +1417,7 @@ struct WidgetCanvas: View {
             }
             .onEnded { _ in
                 activeGestureID = nil
-                for id in gestureStartFrames.keys { gestureStartFrames.removeValue(forKey: id) }
+                for id in Array(gestureStartFrames.keys) { gestureStartFrames.removeValue(forKey: id) }
             }
     }
 
