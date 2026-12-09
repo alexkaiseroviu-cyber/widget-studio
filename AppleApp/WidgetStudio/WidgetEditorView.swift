@@ -1363,11 +1363,7 @@ struct WidgetCanvas: View {
                     selectedID = selectedIDs.first
                 } else {
                     selectedID = element.id
-                    if let groupID = element.groupID {
-                        selectedIDs = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
-                    } else {
-                        selectedIDs = [element.id]
-                    }
+                    selectedIDs = selectionIDs(for: element.id)
                 }
             }
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
@@ -1391,11 +1387,7 @@ struct WidgetCanvas: View {
             .accessibilityHint("Select this layer. Use custom actions to move or resize it without dragging.")
             .accessibilityAction {
                 selectedID = element.id
-                if let groupID = element.groupID {
-                    selectedIDs = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
-                } else {
-                    selectedIDs = [element.id]
-                }
+                selectedIDs = selectionIDs(for: element.id)
             }
             .accessibilityAction(named: Text("Move left")) { adjustFrame(element.id, dx: -0.025) }
             .accessibilityAction(named: Text("Move right")) { adjustFrame(element.id, dx: 0.025) }
@@ -1407,6 +1399,14 @@ struct WidgetCanvas: View {
             .accessibilityAction(named: Text("Decrease height")) { adjustFrame(element.id, dh: -0.025) }
             .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2),
                       y: canvasSize.height * (element.frame.y + element.frame.height / 2))
+    }
+
+    private func selectionIDs(for id: UUID) -> Set<UUID> {
+        guard let element = document.elements.first(where: { $0.id == id }),
+              let groupID = element.groupID else {
+            return [id]
+        }
+        return Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
     }
 
     private func adjustFrame(_ id: UUID, dx: Double = 0, dy: Double = 0, dw: Double = 0, dh: Double = 0) {
@@ -1437,7 +1437,7 @@ struct WidgetCanvas: View {
                 }
                 if selectedID != element.id {
                     selectedID = element.id
-                    if !multiSelectionEnabled { selectedIDs = [element.id] }
+                    if !multiSelectionEnabled { selectedIDs = selectionIDs(for: element.id) }
                 }
                 let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : Set([element.id])
                 let starts = movingIDs.compactMap { id -> NormalizedRect? in
