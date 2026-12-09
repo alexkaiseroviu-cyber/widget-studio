@@ -5,6 +5,7 @@ import WidgetCore
 enum CloudDesignRepositoryError: LocalizedError {
     case invalidLocalDesign(UUID)
     case invalidRemoteDesign(UUID)
+    case assetStoreUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -12,6 +13,8 @@ enum CloudDesignRepositoryError: LocalizedError {
             "Design \(id.uuidString) failed validation and was not uploaded."
         case .invalidRemoteDesign(let id):
             "Cloud design \(id.uuidString) failed integrity checks and was ignored."
+        case .assetStoreUnavailable:
+            "The shared asset container is unavailable. Cloud sync stopped to avoid saving designs without their image files."
         }
     }
 }
