@@ -1236,12 +1236,15 @@ struct WidgetEditorView: View {
     }
 
     private func duplicate(_ id: UUID) {
-        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
-        checkpoint()
-        var copy = document.elements[index]; copy.id = UUID(); copy.groupID = nil
-        copy.frame.x = min(1 - copy.frame.width, copy.frame.x + 0.04)
-        copy.frame.y = min(1 - copy.frame.height, copy.frame.y + 0.04)
-        document.elements.insert(copy, at: index + 1); selectedID = copy.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        guard let element = document.elements.first(where: { $0.id == id }) else { return }
+        let ids: Set<UUID>
+        if let groupID = element.groupID {
+            ids = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
+        } else {
+            ids = [id]
+        }
+        copiedElements = document.elements.filter { ids.contains($0.id) }
+        pasteCopiedLayers()
     }
 
     private func delete(_ id: UUID) {
