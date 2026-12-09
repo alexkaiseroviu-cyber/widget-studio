@@ -61,7 +61,6 @@ struct WidgetEditorView: View {
         .tint(WidgetSyntaxTheme.primaryAccentText)
         .navigationTitle(document.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
         .fullScreenCover(isPresented: $showingDevicePreview) {
             WidgetDevicePreviewStudio(document: document)
         }
