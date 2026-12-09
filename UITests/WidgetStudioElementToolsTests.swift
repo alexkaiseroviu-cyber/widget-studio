@@ -28,7 +28,7 @@ final class WidgetStudioElementToolsTests: XCTestCase {
         }
     }
     @MainActor
-    func testEditorExposesMultiSelectionAndClipboardActions() {
+    func testEditorExposesMultiSelectionAndLayerOrderingControls() {
         let app = XCUIApplication()
         app.launch()
 
@@ -60,7 +60,6 @@ final class WidgetStudioElementToolsTests: XCTestCase {
         XCTAssertTrue(app.buttons["editor-bring-to-front"].exists)
 
         let editMenu = app.buttons["editor-edit-selection-menu"]
-        XCTAssertTrue(editMenu.exists)
         XCTAssertTrue(editMenu.exists)
     }
 
