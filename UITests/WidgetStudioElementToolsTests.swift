@@ -27,4 +27,44 @@ final class WidgetStudioElementToolsTests: XCTestCase {
                           "Expected the editor to expose the \\(tool) creation tool.")
         }
     }
+    @MainActor
+    func testEditorExposesMultiSelectionAndClipboardActions() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let editorScroll = app.scrollViews["editor-content-scroll"]
+        XCTAssertTrue(editorScroll.waitForExistence(timeout: 5))
+        editorScroll.swipeUp()
+
+        let multiSelect = app.buttons["editor-multi-select-toggle"]
+        XCTAssertTrue(multiSelect.waitForExistence(timeout: 5))
+        multiSelect.tap()
+
+        XCTAssertTrue(app.buttons["editor-group-selection"].exists)
+        XCTAssertTrue(app.buttons["editor-ungroup-selection"].exists)
+        XCTAssertTrue(app.buttons["editor-align-selection"].exists)
+        XCTAssertTrue(app.buttons["editor-distribute-selection"].exists)
+        XCTAssertTrue(app.buttons["editor-send-to-back"].exists)
+        XCTAssertTrue(app.buttons["editor-bring-to-front"].exists)
+
+        let editMenu = app.buttons["editor-edit-selection-menu"]
+        XCTAssertTrue(editMenu.exists)
+        editMenu.tap()
+        XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Paste"].exists)
+        XCTAssertTrue(app.buttons["Duplicate"].exists)
+    }
+
 }
