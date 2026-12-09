@@ -433,7 +433,8 @@ final class DesignStore {
     func keepCloudVersion(for id: UUID) async {
         guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
         do {
-            if let assetStore {
+            if !conflict.remote.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                 for asset in conflict.remote.assets where (try? assetStore.data(for: asset)) == nil {
                     let bytes = try await cloud.downloadAsset(asset)
                     _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
