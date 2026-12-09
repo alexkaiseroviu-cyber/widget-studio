@@ -456,9 +456,17 @@ final class DesignStore {
             copy.id = UUID()
             copy.name = "\(conflict.local.name) (Conflict copy)"
             copy.updatedAt = .now
-            if let assetStore {
+            if !copy.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                 for asset in copy.assets {
                     try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
+                }
+            }
+            if !conflict.remote.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
+                for asset in conflict.remote.assets where (try? assetStore.data(for: asset)) == nil {
+                    let bytes = try await cloud.downloadAsset(asset)
+                    _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
                 }
             }
             try await cloud.save(copy)
