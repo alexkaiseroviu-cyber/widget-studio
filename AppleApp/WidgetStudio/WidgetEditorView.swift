@@ -10,6 +10,7 @@ struct WidgetEditorView: View {
     @State private var selectedID: UUID?
     @State private var selectedLayerIDs: Set<UUID> = []
     @State private var multiSelectionEnabled = false
+    @State private var copiedElements: [DesignElement] = []
     @State private var history = DesignHistory()
     @State private var showingLayers = true
     @State private var showingInspector = true
@@ -42,7 +43,7 @@ struct WidgetEditorView: View {
                     .frame(width: viewport.size.width)
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
-                        WidgetCanvas(document: $document, selectedID: $selectedID, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
+                        WidgetCanvas(document: $document, selectedID: $selectedID, selectedIDs: $selectedLayerIDs, multiSelectionEnabled: multiSelectionEnabled, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
                             .aspectRatio(canvasAspect, contentMode: .fit)
                             .frame(maxWidth: 520)
                             .padding(.horizontal)
@@ -128,6 +129,19 @@ struct WidgetEditorView: View {
                     if importingPhoto { ProgressView() }
                     else { Label(photoButtonTitle, systemImage: "photo.badge.plus") }
                 }.disabled(importingPhoto)
+                Menu {
+                    Button("Copy", systemImage: "doc.on.doc") { copySelectedLayers() }
+                        .disabled(selectedLayerIDs.isEmpty)
+                    Button("Paste", systemImage: "doc.on.clipboard") { pasteCopiedLayers() }
+                        .disabled(copiedElements.isEmpty)
+                    Button("Duplicate", systemImage: "plus.square.on.square") { duplicateSelectedLayers() }
+                        .disabled(selectedLayerIDs.isEmpty)
+                    Button("Delete", systemImage: "trash", role: .destructive) { deleteSelectedLayers() }
+                        .disabled(selectedLayerIDs.isEmpty)
+                } label: {
+                    Label("Edit", systemImage: "square.and.pencil")
+                }
+                .accessibilityIdentifier("editor-edit-selection-menu")
                 Divider().frame(height: 24)
                 Menu {
                     Picker("Widget family", selection: Binding(
@@ -1107,6 +1121,45 @@ struct WidgetEditorView: View {
         selectedID = nil
         commitAndSave()
         WidgetSyntaxFeedback.destructive()
+    }
+
+    private func copySelectedLayers() {
+        copiedElements = document.elements.filter { selectedLayerIDs.contains($0.id) }
+        WidgetSyntaxFeedback.selection()
+    }
+
+    private func pasteCopiedLayers() {
+        guard !copiedElements.isEmpty else { return }
+        checkpoint()
+        let selectedGroupIDs = Set(copiedElements.compactMap(\.groupID))
+        var groupIDMap: [UUID: UUID] = [:]
+        for groupID in selectedGroupIDs { groupIDMap[groupID] = UUID() }
+        let copies = copiedElements.map { source -> DesignElement in
+            var copy = source
+            copy.id = UUID()
+            copy.groupID = source.groupID.flatMap { groupIDMap[$0] }
+            copy.frame.x = min(1 - copy.frame.width, max(0, copy.frame.x + 0.04))
+            copy.frame.y = min(1 - copy.frame.height, max(0, copy.frame.y + 0.04))
+            return copy
+        }
+        document.elements.append(contentsOf: copies)
+        for group in document.groups where selectedGroupIDs.contains(group.id) {
+            guard let newGroupID = groupIDMap[group.id] else { continue }
+            let memberIDs = copies.filter { $0.groupID == newGroupID }.map(\.id)
+            if !memberIDs.isEmpty {
+                document.groups.append(DesignGroup(id: newGroupID, name: group.name, elementIDs: memberIDs))
+            }
+        }
+        selectedLayerIDs = Set(copies.map(\.id))
+        selectedID = copies.last?.id
+        commitAndSave()
+        WidgetSyntaxFeedback.success()
+    }
+
+    private func duplicateSelectedLayers() {
+        guard !selectedLayerIDs.isEmpty else { return }
+        copiedElements = document.elements.filter { selectedLayerIDs.contains($0.id) }
+        pasteCopiedLayers()
     }
 
     private func toggleVisibility(_ id: UUID) {
