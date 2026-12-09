@@ -4,7 +4,7 @@ public enum EditorAlignment: Sendable {
     case left, horizontalCenter, right, top, verticalCenter, bottom
 }
 
-public enum EditorDistributionAxis: Sendable {
+public enum EditorDistributionAxis: Equatable, Sendable {
     case horizontal, vertical
 }
 
@@ -94,5 +94,3 @@ public enum EditorLayoutOperations {
         return elements.map { updatedByID[$0.id] ?? $0 }
     }
 }
-
-extension EditorDistributionAxis: Equatable {}
