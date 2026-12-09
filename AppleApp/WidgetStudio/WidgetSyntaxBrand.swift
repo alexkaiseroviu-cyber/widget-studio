@@ -3068,7 +3068,7 @@ struct WidgetSyntaxWordmark: View {
             Text("WIDGET SYNTAX")
                 .font(.custom("SpaceGrotesk-Light", size: 14, relativeTo: .headline).weight(.bold))
                 .tracking(1.15)
-                .foregroundStyle(WidgetSyntaxTheme.primaryText)
+                .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }

@@ -15,7 +15,7 @@ final class EditorLayoutOperationsTests: XCTestCase {
         XCTAssertEqual(result[2], untouched)
     }
 
-    func testAlignCentersUseAverageCenterAndClampToCanvas() {
+    func testAlignCentersUseSelectionBoundsAndClampToCanvas() {
         let a = element(x: 0.05, y: 0.1, width: 0.2, height: 0.2)
         let b = element(x: 0.8, y: 0.6, width: 0.3, height: 0.2)
 
