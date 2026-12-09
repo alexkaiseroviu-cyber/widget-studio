@@ -830,13 +830,30 @@ struct WidgetEditorView: View {
     private func undo() {
         guard let previous = history.undo(current: document) else { return }
         document = previous
-        if !document.elements.contains(where: { $0.id == selectedID }) { selectedID = nil }
+        synchronizeSelection()
     }
 
     private func redo() {
         guard let next = history.redo(current: document) else { return }
         document = next
-        if !document.elements.contains(where: { $0.id == selectedID }) { selectedID = nil }
+        synchronizeSelection()
+    }
+
+    private func synchronizeSelection() {
+        let validIDs = Set(document.elements.map(\.id))
+        selectedLayerIDs.formIntersection(validIDs)
+        if let selectedID, !validIDs.contains(selectedID) {
+            self.selectedID = selectedLayerIDs.first
+        }
+        if selectedID == nil, let firstSelected = selectedLayerIDs.first {
+            selectedID = firstSelected
+        }
+        if selectedLayerIDs.isEmpty, let selectedID {
+            selectedLayerIDs = [selectedID]
+        }
+        if multiSelectionEnabled && selectedLayerIDs.isEmpty {
+            multiSelectionEnabled = false
+        }
     }
 
     private func saveSelectedStyle() {
