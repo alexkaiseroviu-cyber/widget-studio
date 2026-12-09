@@ -142,6 +142,8 @@ struct WidgetDevicePreviewStudio: View {
         WidgetCanvas(
             document: .constant(previewDocument),
             selectedID: .constant(nil),
+            selectedIDs: .constant([]),
+            multiSelectionEnabled: false,
             cornerRadius: CGFloat(family.previewCornerRadius),
             onGestureBegin: {}
         )
