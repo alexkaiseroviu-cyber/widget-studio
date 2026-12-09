@@ -14,7 +14,8 @@ enum CloudDesignRepositoryError: LocalizedError {
         case .invalidRemoteDesign(let id):
             "Cloud design \(id.uuidString) failed integrity checks and was ignored."
         case .assetStoreUnavailable:
-            "The shared asset container is unavailable. Cloud sync stopped to avoid saving designs without their image files."
+            "The shared asset container is unavailable. " +
+            "Cloud sync stopped to avoid saving designs without their image files."
         }
     }
 }
