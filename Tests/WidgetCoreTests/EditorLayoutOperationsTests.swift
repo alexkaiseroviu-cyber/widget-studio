@@ -38,6 +38,33 @@ final class EditorLayoutOperationsTests: XCTestCase {
         XCTAssertEqual(gapOne, gapTwo, accuracy: 0.0001)
     }
 
+    func testCenterAlignmentKeepsAllElementsAlignedWhenBoundingCenterWouldOverflow() {
+        let wide = element(x: 0.02, y: 0.1, width: 0.8, height: 0.2)
+        let narrow = element(x: 0.94, y: 0.5, width: 0.08, height: 0.2)
+
+        let horizontal = EditorLayoutOperations.align(
+            [wide, narrow], ids: [wide.id, narrow.id], to: .horizontalCenter
+        )
+        let wideCenter = horizontal[0].frame.x + horizontal[0].frame.width / 2
+        let narrowCenter = horizontal[1].frame.x + horizontal[1].frame.width / 2
+        XCTAssertEqual(wideCenter, narrowCenter, accuracy: 0.0001)
+        XCTAssertLessThanOrEqual(horizontal[0].frame.x + horizontal[0].frame.width, 1)
+        XCTAssertLessThanOrEqual(horizontal[1].frame.x + horizontal[1].frame.width, 1)
+
+        let verticalWide = element(x: 0.1, y: 0.02, width: 0.2, height: 0.8)
+        let verticalNarrow = element(x: 0.5, y: 0.94, width: 0.2, height: 0.08)
+        let vertical = EditorLayoutOperations.align(
+            [verticalWide, verticalNarrow],
+            ids: [verticalWide.id, verticalNarrow.id],
+            to: .verticalCenter
+        )
+        let wideVerticalCenter = vertical[0].frame.y + vertical[0].frame.height / 2
+        let narrowVerticalCenter = vertical[1].frame.y + vertical[1].frame.height / 2
+        XCTAssertEqual(wideVerticalCenter, narrowVerticalCenter, accuracy: 0.0001)
+        XCTAssertLessThanOrEqual(vertical[0].frame.y + vertical[0].frame.height, 1)
+        XCTAssertLessThanOrEqual(vertical[1].frame.y + vertical[1].frame.height, 1)
+    }
+
     func testDistributionRequiresThreeElements() {
         let a = element(x: 0.1, y: 0.1, width: 0.1, height: 0.1)
         let b = element(x: 0.6, y: 0.1, width: 0.1, height: 0.1)

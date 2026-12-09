@@ -21,21 +21,29 @@ public enum EditorLayoutOperations {
         let target: Double
         switch alignment {
         case .left:
-            target = selected.map(\.frame.x).min() ?? 0
+            let furthestAllowed = selected.map { 1 - $0.frame.width }.min() ?? 1
+            target = min(max(selected.map(\.frame.x).min() ?? 0, 0), furthestAllowed)
         case .horizontalCenter:
             let left = selected.map(\.frame.x).min() ?? 0
             let right = selected.map { $0.frame.x + $0.frame.width }.max() ?? 1
-            target = (left + right) / 2
+            let minimumCenter = selected.map { $0.frame.width / 2 }.max() ?? 0
+            let maximumCenter = selected.map { 1 - $0.frame.width / 2 }.min() ?? 1
+            target = min(max((left + right) / 2, minimumCenter), maximumCenter)
         case .right:
-            target = selected.map { $0.frame.x + $0.frame.width }.max() ?? 1
+            let minimumRight = selected.map(\.frame.width).max() ?? 0
+            target = min(max(selected.map { $0.frame.x + $0.frame.width }.max() ?? 1, minimumRight), 1)
         case .top:
-            target = selected.map(\.frame.y).min() ?? 0
+            let furthestAllowed = selected.map { 1 - $0.frame.height }.min() ?? 1
+            target = min(max(selected.map(\.frame.y).min() ?? 0, 0), furthestAllowed)
         case .verticalCenter:
             let top = selected.map(\.frame.y).min() ?? 0
             let bottom = selected.map { $0.frame.y + $0.frame.height }.max() ?? 1
-            target = (top + bottom) / 2
+            let minimumCenter = selected.map { $0.frame.height / 2 }.max() ?? 0
+            let maximumCenter = selected.map { 1 - $0.frame.height / 2 }.min() ?? 1
+            target = min(max((top + bottom) / 2, minimumCenter), maximumCenter)
         case .bottom:
-            target = selected.map { $0.frame.y + $0.frame.height }.max() ?? 1
+            let minimumBottom = selected.map(\.frame.height).max() ?? 0
+            target = min(max(selected.map { $0.frame.y + $0.frame.height }.max() ?? 1, minimumBottom), 1)
         }
 
         return elements.map { element in
