@@ -31,6 +31,7 @@ final class EditorLayoutOperationsTests: XCTestCase {
         let c = element(x: 0.8, y: 0.3, width: 0.1, height: 0.1)
 
         let result = EditorLayoutOperations.distribute([c, a, b], ids: [a.id, b.id, c.id], along: .horizontal)
+            .sorted { $0.frame.x < $1.frame.x }
         let gapOne = result[1].frame.x - (result[0].frame.x + result[0].frame.width)
         let gapTwo = result[2].frame.x - (result[1].frame.x + result[1].frame.width)
 
