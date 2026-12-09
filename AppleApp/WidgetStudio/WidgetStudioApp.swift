@@ -516,8 +516,10 @@ struct DesignLibraryView: View {
                     )
                 }
         }
-        .tint(WidgetSyntaxTheme.primaryAccentText)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbarBackground(WidgetSyntaxTheme.canvas, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .tint(WidgetSyntaxTheme.primaryAccentText)
     }
 
     @ViewBuilder
