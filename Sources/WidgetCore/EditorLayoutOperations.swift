@@ -23,13 +23,17 @@ public enum EditorLayoutOperations {
         case .left:
             target = selected.map(\.frame.x).min() ?? 0
         case .horizontalCenter:
-            target = selected.map { $0.frame.x + $0.frame.width / 2 }.reduce(0, +) / Double(selected.count)
+            let left = selected.map(\.frame.x).min() ?? 0
+            let right = selected.map { $0.frame.x + $0.frame.width }.max() ?? 1
+            target = (left + right) / 2
         case .right:
             target = selected.map { $0.frame.x + $0.frame.width }.max() ?? 1
         case .top:
             target = selected.map(\.frame.y).min() ?? 0
         case .verticalCenter:
-            target = selected.map { $0.frame.y + $0.frame.height / 2 }.reduce(0, +) / Double(selected.count)
+            let top = selected.map(\.frame.y).min() ?? 0
+            let bottom = selected.map { $0.frame.y + $0.frame.height }.max() ?? 1
+            target = (top + bottom) / 2
         case .bottom:
             target = selected.map { $0.frame.y + $0.frame.height }.max() ?? 1
         }
