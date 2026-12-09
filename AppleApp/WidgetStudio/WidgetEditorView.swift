@@ -188,7 +188,7 @@ struct WidgetEditorView: View {
                 HStack(spacing: 8) {
                     Button(multiSelectionEnabled ? "Done" : "Select Multiple") {
                         multiSelectionEnabled.toggle()
-                        selectedLayerIDs = selectedID.map { [$0] } ?? []
+                        selectedLayerIDs = selectedID.map { Set([$0]) } ?? []
                     }
                     .accessibilityIdentifier("editor-multi-select-toggle")
                     if multiSelectionEnabled {
@@ -1045,11 +1045,18 @@ struct WidgetEditorView: View {
         let ids = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.map(\.id))
         guard ids.count >= 2 else { return }
         checkpoint()
+        let previousGroupIDs = Set(document.elements.filter { ids.contains($0.id) }.compactMap(\.groupID))
+        for index in document.elements.indices {
+            if let previousGroupID = document.elements[index].groupID,
+               previousGroupIDs.contains(previousGroupID) {
+                document.elements[index].groupID = nil
+            }
+        }
+        document.groups.removeAll { previousGroupIDs.contains($0.id) }
         let groupID = UUID()
         for index in document.elements.indices where ids.contains(document.elements[index].id) {
             document.elements[index].groupID = groupID
         }
-        document.groups.removeAll { group in group.elementIDs.allSatisfy(ids.contains) }
         let orderedIDs = document.elements.filter { ids.contains($0.id) }.map(\.id)
         document.groups.append(DesignGroup(id: groupID, name: "Group", elementIDs: orderedIDs))
         commitAndSave()
