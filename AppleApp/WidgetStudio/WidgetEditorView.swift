@@ -1271,6 +1271,8 @@ private struct WidgetLayerRowVisual: View {
 struct WidgetCanvas: View {
     @Binding var document: WidgetDesignDocument
     @Binding var selectedID: UUID?
+    @Binding var selectedIDs: Set<UUID>
+    let multiSelectionEnabled: Bool
     let cornerRadius: CGFloat
     let onGestureBegin: () -> Void
     @State private var activeGestureID: UUID?
@@ -1299,7 +1301,7 @@ struct WidgetCanvas: View {
     }
 
     private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
-        let isSelected = selectedID == element.id
+        let isSelected = selectedIDs.contains(element.id) || selectedID == element.id
         return elementView(element)
             .frame(width: canvasSize.width * element.frame.width,
                    height: canvasSize.height * element.frame.height)
@@ -1309,7 +1311,17 @@ struct WidgetCanvas: View {
                     radius: element.style.shadowRadius,
                     x: element.style.shadowX, y: element.style.shadowY)
             .contentShape(Rectangle())
-            .onTapGesture { WidgetSyntaxFeedback.selection(); selectedID = element.id }
+            .onTapGesture {
+                WidgetSyntaxFeedback.selection()
+                if multiSelectionEnabled {
+                    if selectedIDs.contains(element.id) { selectedIDs.remove(element.id) }
+                    else { selectedIDs.insert(element.id) }
+                    selectedID = selectedIDs.first
+                } else {
+                    selectedID = element.id
+                    selectedIDs = [element.id]
+                }
+            }
             .gesture(moveGesture(for: element, canvasSize: canvasSize))
             .overlay {
                 if isSelected {
@@ -1359,17 +1371,38 @@ struct WidgetCanvas: View {
             .onChanged { value in
                 if activeGestureID != element.id {
                     activeGestureID = element.id
-                    gestureStartFrames[element.id] = element.frame
+                    let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : [element.id]
+                    for movingID in movingIDs {
+                        if let selectedElement = document.elements.first(where: { $0.id == movingID }) {
+                            gestureStartFrames[movingID] = selectedElement.frame
+                        }
+                    }
                     onGestureBegin()
                     WidgetSyntaxFeedback.lightImpact()
                 }
-                if selectedID != element.id { selectedID = element.id }
-                guard let index = document.elements.firstIndex(where: { $0.id == element.id }),
-                      let start = gestureStartFrames[element.id] else { return }
-                document.elements[index].frame.x = min(snapped(min(max(0, start.x + value.translation.width / canvasSize.width), 1 - start.width)), 1 - start.width)
-                document.elements[index].frame.y = min(snapped(min(max(0, start.y + value.translation.height / canvasSize.height), 1 - start.height)), 1 - start.height)
+                if selectedID != element.id {
+                    selectedID = element.id
+                    if !multiSelectionEnabled { selectedIDs = [element.id] }
+                }
+                let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : [element.id]
+                for movingID in movingIDs {
+                    guard let index = document.elements.firstIndex(where: { $0.id == movingID }) else { continue }
+                    let start = gestureStartFrames[movingID] ?? document.elements[index].frame
+                    if gestureStartFrames[movingID] == nil { gestureStartFrames[movingID] = start }
+                    document.elements[index].frame.x = min(
+                        snapped(min(max(0, start.x + value.translation.width / canvasSize.width), 1 - start.width)),
+                        1 - start.width
+                    )
+                    document.elements[index].frame.y = min(
+                        snapped(min(max(0, start.y + value.translation.height / canvasSize.height), 1 - start.height)),
+                        1 - start.height
+                    )
+                }
             }
-            .onEnded { _ in activeGestureID = nil; gestureStartFrames.removeValue(forKey: element.id) }
+            .onEnded { _ in
+                activeGestureID = nil
+                for id in gestureStartFrames.keys { gestureStartFrames.removeValue(forKey: id) }
+            }
     }
 
     private func resizeGesture(for element: DesignElement, canvasSize: CGSize) -> some Gesture {
