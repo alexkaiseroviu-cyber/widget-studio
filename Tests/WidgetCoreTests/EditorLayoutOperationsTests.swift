@@ -38,7 +38,7 @@ final class EditorLayoutOperationsTests: XCTestCase {
         XCTAssertEqual(gapOne, gapTwo, accuracy: 0.0001)
     }
 
-    func testCenterAlignmentKeepsAllElementsAlignedWhenBoundingCenterWouldOverflow() {
+    func testCenterAlignmentKeepsElementsAlignedNearCanvasEdges() {
         let wide = element(x: 0.02, y: 0.1, width: 0.8, height: 0.2)
         let narrow = element(x: 0.94, y: 0.5, width: 0.08, height: 0.2)
 
