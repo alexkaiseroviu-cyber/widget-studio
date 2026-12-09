@@ -9,14 +9,18 @@ Stabilize the native iPhone editor and its automated verification without changi
 - Failing test: `WidgetStudioSmokeTests.testFeedbackPreferencesExposeIndependentSoundAndHapticControls`.
 - Observed failure: XCTest located the feedback preferences toolbar item but could not tap the toolbar `Menu`; attempts to scroll the navigation bar to the item failed.
 - Fix: replaced the toolbar `Menu` with a standard toolbar `Button` that presents `FeedbackPreferencesSheet`. The sound and haptic settings remain independent `AppStorage` values. The accessibility identifiers remain stable, and the UI test was not weakened or skipped.
-- Run #325, attempt 2, on commit `28d2907`: iOS app and WidgetKit extension build passed; Swift package tests, strict SwiftLint, lockfile verification, and Trivy dependency scan passed; all five simulator UI tests passed with zero failures. The CodeQL job was still running at the time of this update.
-- The feedback test has since been strengthened to change each switch independently, assert that the other setting does not change, restore the original values, and verify persistence after reopening the sheet. Run #326 on commit `6baa466` is validating that expanded test.
+- The dedicated sheet and independent sound/haptic controls are retained. The expanded UI test now taps the actual trailing switch hit targets, asserts independent state changes, restores the original values, and verifies persistence after reopening the sheet.
+- GitHub Actions run #331 on commit `1193c62916106b0d9ee38944732f3642c6d2c248` passed all jobs, including the complete simulator UI smoke suite and CodeQL security analysis. [Run #331](https://github.com/alexkaiseroviu-cyber/widget-studio/actions/runs/48191868792).
 
 ## Additional audit fixes
 
-- Photo import now uses ImageIO thumbnail decoding with a 2048-pixel maximum before rasterizing to JPEG. This avoids forcing a full-resolution camera image into a bitmap during import and reduces peak decoded-image memory. Run #327 on commit `8d1b852` is queued for validation.
+- Photo import now uses ImageIO thumbnail decoding with a 2048-pixel maximum before rasterizing to JPEG. This reduces peak decoded-image memory. The change is included in the successful run #331 build.
 - Removed the tracked `tmp/nonexistent` placeholder file.
-- Supabase Storage owner-folder policies previously compared the path segment case-sensitively against `auth.uid()::text`. The Swift client uses `UUID.uuidString`, while PostgreSQL formats UUID text in lowercase. Added migration `004_case_insensitive_storage_owner_policy.sql`, applied it to the existing Free-plan project, and re-read `pg_policies` to verify all four SELECT/INSERT/UPDATE/DELETE policies now compare normalized folder names. The migration is recorded as `20261208220714`. Runs #328 and #330 are queued for repository validation.
+- Supabase Storage owner-folder policies previously compared the path segment case-sensitively against `auth.uid()::text`. The Swift client uses `UUID.uuidString`, while PostgreSQL formats UUID text in lowercase. Migration `004_case_insensitive_storage_owner_policy.sql` was applied to the existing Free-plan project; all four SELECT/INSERT/UPDATE/DELETE policies were re-read and verified. Migration version: `20261208220714`. Repository validation passed in run #331.
+
+## Verification boundary
+
+- GitHub Actions run #331 completed successfully: strict lint, package tests, dependency lockfile verification, Trivy HIGH/CRITICAL scan, iOS app and WidgetKit extension build, all five simulator UI tests, and CodeQL security analysis passed.
 
 ## Verification boundary
 
