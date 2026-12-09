@@ -1,25 +1,26 @@
 # WIDGET SYNTAX — development status
 
-Last updated: 2026-12-08 (audit in progress)
+Last updated: 2026-12-08 (CI run #331 verified; broader audit remains open)
 
 ## Current implementation snapshot
 
 Product branding is **WIDGET SYNTAX**. The product remains a native SwiftUI + WidgetKit iOS/iPadOS application in `alexkaiseroviu-cyber/widget-studio`.
 
-- Latest implementation commit at this update: `92cf6667e151ba46d4308ac5adb6e99344690d0a`.
-- Feedback preferences use a toolbar button and a dedicated sheet. The previous toolbar-menu hit-testing defect is fixed; run #325 attempt 2 passed all five existing UI tests.
-- The feedback test now verifies independent sound/haptic changes and persistence. Run #326 is in progress.
-- Photo import uses ImageIO thumbnail decoding capped at 2048 pixels to reduce peak decoded-image memory. Run #327 is queued.
-- Supabase Storage RLS now compares owner-folder names case-insensitively. Migration `20261208220714_case_insensitive_storage_owner_policy` is applied to the existing Free-plan project and the four policies were re-read and verified. Runs #328 and #330 are queued.
+- Latest implementation commit: `1193c62916106b0d9ee38944732f3642c6d2c248`.
+- GitHub Actions run #331 completed successfully on that exact commit: [run #331](https://github.com/alexkaiseroviu-cyber/widget-studio/actions/runs/48191868792).
+- All three required jobs passed: strict SwiftLint, Swift package tests, lockfile verification, Trivy HIGH/CRITICAL dependency scan, iOS app and WidgetKit extension build, five iPhone simulator UI tests, and CodeQL security analysis with the high/critical threshold.
+- The feedback-preferences UI test now taps the trailing switch control, verifies sound and haptics independently, restores the original settings, and verifies persistence after reopening the sheet.
+- Photo import uses ImageIO thumbnail decoding capped at 2048 pixels before JPEG normalization.
+- Supabase Storage owner-folder policies compare UUID folder names case-insensitively. Migration `20261208220714_case_insensitive_storage_owner_policy` was applied to the existing Free-plan project and all four Storage policies were re-read and verified.
 - The tracked `tmp/nonexistent` placeholder was removed.
-- The CodeQL job for run #325 was still running at this update. Do not mark the current baseline fully green until CodeQL and the latest source-change runs complete.
 
 ## Current audit findings and release boundaries
 
-- **CI evidence:** run #325 attempt 2 passed strict SwiftLint, Swift package tests, dependency lockfile verification, Trivy HIGH/CRITICAL dependency scan, iOS app and WidgetKit extension build, and five iPhone simulator UI tests with zero failures. CodeQL was still in progress. The expanded UI test and later source/migration changes have separate validation runs queued or in progress.
-- **Crash review:** no force-try, `fatalError`, `preconditionFailure`, or `as!` patterns were found by repository search. The passing simulator UI run contained no crash markers. This is not proof that all runtime crash paths are absent.
-- **Supabase:** the connected project is ACTIVE_HEALTHY on the Free plan. The case-insensitive owner-folder migration was applied and verified in `pg_policies`. The project advisor check surfaced five informational unused-index findings and no security finding in the returned results. Authenticated asset lifecycle tests, multi-account RLS isolation, and two-device conflict/offline tests remain outstanding.
-- **Widget runtime:** simulator builds and UI tests pass on the verified snapshot. Real Home Screen/Lock Screen rendering, App Group sharing, image rendering, WidgetKit refresh cadence, and background scheduling still require physical-device verification.
+- **CI evidence:** run #331 is fully successful. It validates the latest repository commit and all workflow jobs; earlier runs #326–#330 failed on the feedback switch hit-target test and are superseded by the corrected, passing run.
+- **Crash review:** repository searches found no `try!`, `fatalError`, `preconditionFailure`, or `as!` patterns in the inspected source set. Passing simulator tests showed no reported crash. These checks do not prove the absence of all runtime crash paths.
+- **Supabase:** the connected project was reported ACTIVE_HEALTHY on the Free plan. The case-insensitive Storage policies and migration history were verified. Authenticated asset upload/download/replacement/deletion, multi-account RLS isolation, two-device conflict resolution, and offline tombstone propagation remain unverified.
+- **Widget runtime:** simulator build and UI smoke tests pass. Real Home Screen/Lock Screen rendering, App Group sharing on device, image rendering, WidgetKit refresh cadence, background scheduling, and hardware haptics still require physical-device verification.
+- **Editor coverage:** the project includes canvas move/resize, layer selection/visibility/order, duplicate/delete, inspector controls, appearance presets, undo/redo, image import, and seven WidgetKit family previews. Full interaction coverage for grouping, multi-selection, alignment/distribution, copy/paste, and every inspector/history operation has not yet been established by the current UI test suite.
 - **Distribution:** bundle identifiers and App Group values remain development placeholders. Signing, provisioning, TestFlight, privacy disclosures, accessibility verification on-device, and App Store release review remain outstanding.
 
 Do not label the product release-ready based only on simulator CI. Preserve all UI containment and security assertions; fix underlying defects rather than weakening gates.
