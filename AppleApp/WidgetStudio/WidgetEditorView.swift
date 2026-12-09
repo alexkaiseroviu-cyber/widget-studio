@@ -211,8 +211,9 @@ struct WidgetEditorView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button(multiSelectionEnabled ? "Done" : "Select Multiple") {
+                        let currentSelection = activeSelectionIDs
                         multiSelectionEnabled.toggle()
-                        selectedLayerIDs = selectedID.map { Set([$0]) } ?? []
+                        selectedLayerIDs = currentSelection
                     }
                     .accessibilityIdentifier("editor-multi-select-toggle")
                     if multiSelectionEnabled {
@@ -1080,10 +1081,14 @@ struct WidgetEditorView: View {
     }
 
     private func groupSelectedLayers() {
-        let ids = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.map(\.id))
+        var ids = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.map(\.id))
         guard ids.count >= 2 else { return }
-        checkpoint()
         let previousGroupIDs = Set(document.elements.filter { ids.contains($0.id) }.compactMap(\.groupID))
+        ids.formUnion(document.elements.filter { element in
+            guard let groupID = element.groupID else { return false }
+            return previousGroupIDs.contains(groupID)
+        }.map(\.id))
+        checkpoint()
         for index in document.elements.indices {
             if let previousGroupID = document.elements[index].groupID,
                previousGroupIDs.contains(previousGroupID) {
