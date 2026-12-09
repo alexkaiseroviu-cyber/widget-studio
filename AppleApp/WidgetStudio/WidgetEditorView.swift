@@ -1161,6 +1161,7 @@ struct WidgetEditorView: View {
             }
         }
         selectedLayerIDs = Set(copies.map(\.id))
+        multiSelectionEnabled = copies.count > 1
         selectedID = copies.last?.id
         commitAndSave()
         WidgetSyntaxFeedback.success()
@@ -1405,19 +1406,25 @@ struct WidgetCanvas: View {
                     selectedID = element.id
                     if !multiSelectionEnabled { selectedIDs = [element.id] }
                 }
-                let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : [element.id]
+                let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : Set([element.id])
+                let starts = movingIDs.compactMap { id -> NormalizedRect? in
+                    guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return nil }
+                    return gestureStartFrames[id] ?? document.elements[index].frame
+                }
+                guard !starts.isEmpty else { return }
+                let rawDX = value.translation.width / canvasSize.width
+                let rawDY = value.translation.height / canvasSize.height
+                let minimumDX = -(starts.map(\.x).min() ?? 0)
+                let maximumDX = 1 - (starts.map { $0.x + $0.width }.max() ?? 1)
+                let minimumDY = -(starts.map(\.y).min() ?? 0)
+                let maximumDY = 1 - (starts.map { $0.y + $0.height }.max() ?? 1)
+                let deltaX = min(max(rawDX, minimumDX), maximumDX)
+                let deltaY = min(max(rawDY, minimumDY), maximumDY)
                 for movingID in movingIDs {
-                    guard let index = document.elements.firstIndex(where: { $0.id == movingID }) else { continue }
-                    let start = gestureStartFrames[movingID] ?? document.elements[index].frame
-                    if gestureStartFrames[movingID] == nil { gestureStartFrames[movingID] = start }
-                    document.elements[index].frame.x = min(
-                        snapped(min(max(0, start.x + value.translation.width / canvasSize.width), 1 - start.width)),
-                        1 - start.width
-                    )
-                    document.elements[index].frame.y = min(
-                        snapped(min(max(0, start.y + value.translation.height / canvasSize.height), 1 - start.height)),
-                        1 - start.height
-                    )
+                    guard let index = document.elements.firstIndex(where: { $0.id == movingID }),
+                          let start = gestureStartFrames[movingID] else { continue }
+                    document.elements[index].frame.x = min(max(snapped(start.x + deltaX), 0), 1 - start.width)
+                    document.elements[index].frame.y = min(max(snapped(start.y + deltaY), 0), 1 - start.height)
                 }
             }
             .onEnded { _ in
