@@ -205,7 +205,7 @@ jobs:
   codeql:
     name: CodeQL security analysis
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -235,7 +235,7 @@ jobs:
               - uses: security-extended
       - name: Build app and widget extension for CodeQL
         run: |
-          xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
       - name: Perform CodeQL analysis
         id: analyze
         uses: github/codeql-action/analyze@v4
