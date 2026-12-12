@@ -161,8 +161,6 @@ public enum EditorTransformOperations {
         snapIncrement: Double,
         minimumSize: Double = 0.05
     ) -> NormalizedRect {
-        var x = frame.x
-        var y = frame.y
         var width = frame.width
         var height = frame.height
 
@@ -171,7 +169,6 @@ public enum EditorTransformOperations {
             width = frame.width + deltaX
         case .leading, .topLeading, .bottomLeading:
             width = frame.width - deltaX
-            x = frame.x + deltaX
         case .top, .bottom:
             break
         }
@@ -181,13 +178,30 @@ public enum EditorTransformOperations {
             height = frame.height + deltaY
         case .top, .topLeading, .topTrailing:
             height = frame.height - deltaY
-            y = frame.y + deltaY
         case .leading, .trailing:
             break
         }
 
-        width = max(width, minimumSize)
-        height = max(height, minimumSize)
+        width = max(snapped(width, increment: snapIncrement), minimumSize)
+        height = max(snapped(height, increment: snapIncrement), minimumSize)
+
+        // Clamp against the fixed opposite edge so growth cannot shift that edge.
+        switch handle {
+        case .trailing, .topTrailing, .bottomTrailing:
+            width = min(width, max(1 - frame.x, minimumSize))
+        case .leading, .topLeading, .bottomLeading:
+            width = min(width, max(frame.maxX, minimumSize))
+        case .top, .bottom:
+            break
+        }
+        switch handle {
+        case .bottom, .bottomLeading, .bottomTrailing:
+            height = min(height, max(1 - frame.y, minimumSize))
+        case .top, .topLeading, .topTrailing:
+            height = min(height, max(frame.maxY, minimumSize))
+        case .leading, .trailing:
+            break
+        }
 
         if let aspectRatio, aspectRatio > 0 {
             switch handle {
@@ -202,30 +216,55 @@ public enum EditorTransformOperations {
                     width = height * aspectRatio
                 }
             }
+
+            let maxWidth: Double
+            let maxHeight: Double
             switch handle {
-            case .topLeading:
-                x = frame.maxX - width
-                y = frame.maxY - height
-            case .topTrailing:
-                y = frame.maxY - height
-            case .bottomLeading:
-                x = frame.maxX - width
-            case .top:
-                y = frame.maxY - height
-            case .leading:
-                x = frame.maxX - width
-            default:
-                break
+            case .trailing, .topTrailing, .bottomTrailing:
+                maxWidth = max(1 - frame.x, minimumSize)
+            case .leading, .topLeading, .bottomLeading:
+                maxWidth = max(frame.maxX, minimumSize)
+            case .top, .bottom:
+                maxWidth = 1
+            }
+            switch handle {
+            case .bottom, .bottomLeading, .bottomTrailing:
+                maxHeight = max(1 - frame.y, minimumSize)
+            case .top, .topLeading, .topTrailing:
+                maxHeight = max(frame.maxY, minimumSize)
+            case .leading, .trailing:
+                maxHeight = 1
+            }
+
+            if width > maxWidth || height > maxHeight {
+                let scale = min(maxWidth / max(width, .leastNonzeroMagnitude),
+                                maxHeight / max(height, .leastNonzeroMagnitude))
+                width = max(width * scale, minimumSize)
+                height = max(height * scale, minimumSize)
             }
         }
 
-        width = min(max(snapped(width, increment: snapIncrement), minimumSize), 1)
-        height = min(max(snapped(height, increment: snapIncrement), minimumSize), 1)
-        x = min(max(snapped(x, increment: snapIncrement), 0), 1 - width)
-        y = min(max(snapped(y, increment: snapIncrement), 0), 1 - height)
-        if x + width > 1 { width = 1 - x }
-        if y + height > 1 { height = 1 - y }
-        return NormalizedRect(x: x, y: y, width: max(width, minimumSize), height: max(height, minimumSize))
+        let x: Double
+        let y: Double
+        switch handle {
+        case .leading, .topLeading, .bottomLeading:
+            x = frame.maxX - width
+        default:
+            x = frame.x
+        }
+        switch handle {
+        case .top, .topLeading, .topTrailing:
+            y = frame.maxY - height
+        default:
+            y = frame.y
+        }
+
+        return NormalizedRect(
+            x: min(max(x, 0), 1 - width),
+            y: min(max(y, 0), 1 - height),
+            width: min(max(width, minimumSize), 1),
+            height: min(max(height, minimumSize), 1)
+        )
     }
 
     public static func guideTargets(
@@ -254,8 +293,9 @@ public enum EditorTransformOperations {
     }
 
     private static func snapped(_ value: Double, increment: Double) -> Double {
-        guard increment > 0 else { return value }
-        return (value / increment).rounded() * increment
+        let step = max(increment, 0.001)
+        guard step.isFinite, value.isFinite else { return value }
+        return (value / step).rounded() * step
     }
 
     private static func normalizedRotation(_ degrees: Double) -> Double {

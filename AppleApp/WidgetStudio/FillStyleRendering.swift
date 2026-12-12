@@ -143,9 +143,37 @@ enum TypographyViewRendering {
         let weight = fontWeight(style.fontWeight)
         let design = fontDesign(style.fontDesign)
         if style.usesDynamicType {
-            return .system(size: size, weight: weight, design: design)
+            let uiWeight = uiFontWeight(style.fontWeight)
+            let base = UIFont.systemFont(ofSize: size, weight: uiWeight)
+            let descriptor = base.fontDescriptor.withDesign(uiFontDesign(style.fontDesign)) ?? base.fontDescriptor
+            let designed = UIFont(descriptor: descriptor, size: size)
+            let scaled = UIFontMetrics(forTextStyle: .body).scaledFont(for: designed)
+            return Font(scaled)
         }
         return .system(size: size, weight: weight, design: design)
+    }
+
+    private static func uiFontWeight(_ value: String) -> UIFont.Weight {
+        switch value.lowercased() {
+        case "ultralight": .ultraLight
+        case "thin": .thin
+        case "light": .light
+        case "medium": .medium
+        case "semibold": .semibold
+        case "bold": .bold
+        case "heavy": .heavy
+        case "black": .black
+        default: .regular
+        }
+    }
+
+    private static func uiFontDesign(_ value: String) -> UIFontDescriptor.SystemDesign {
+        switch value.lowercased() {
+        case "rounded": .rounded
+        case "serif": .serif
+        case "monospaced": .monospaced
+        default: .default
+        }
     }
 
     static func fontWeight(_ value: String) -> Font.Weight {
@@ -187,12 +215,118 @@ enum TypographyViewRendering {
         }
     }
 
-    static func truncationMode(_ value: TextTruncationMode) -> Text.TruncationMode {
+    static func truncationMode(_ value: TextTruncationMode) -> Text.TruncationMode? {
         switch value {
         case .head: .head
         case .middle: .middle
         case .tail: .tail
-        case .clip: .tail
+        case .clip: nil
+        }
+    }
+
+    /// SwiftUI `Text` has no clip truncation mode; UILabel `.byClipping` preserves the semantics.
+    static func usesClippingLabel(_ value: TextTruncationMode) -> Bool {
+        value == .clip
+    }
+}
+
+struct ClippingTextLabel: UIViewRepresentable {
+    var text: String
+    var font: UIFont
+    var color: UIColor
+    var alignment: NSTextAlignment
+    var lineLimit: Int?
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.lineBreakMode = .byClipping
+        label.adjustsFontForContentSizeCategory = true
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.text = text
+        label.font = font
+        label.textColor = color
+        label.textAlignment = alignment
+        label.numberOfLines = lineLimit ?? 0
+        label.lineBreakMode = .byClipping
+    }
+}
+
+enum TypographyElementView {
+    @ViewBuilder
+    static func make(_ element: DesignElement, foreground: Color) -> some View {
+        let content = TypographyViewRendering.attributedContent(element)
+        let alignment = TypographyViewRendering.frameAlignment(element.style.verticalAlignment)
+        let lineLimit = TypographyRendering.resolvedLineLimit(element.style)
+        if TypographyViewRendering.usesClippingLabel(element.style.truncationMode) {
+            ClippingTextLabel(
+                text: content,
+                font: uiFont(for: element.style),
+                color: UIColor(foreground),
+                alignment: nsTextAlignment(element.textAlignment),
+                lineLimit: lineLimit
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            .clipped()
+        } else {
+            let text = Text(content)
+                .font(TypographyViewRendering.font(for: element.style))
+                .tracking(TypographyRendering.resolvedLetterSpacing(element.style))
+                .lineSpacing(max(0, (TypographyRendering.resolvedLineHeightMultiple(element.style) - 1) * element.style.resolvedFontSize))
+                .foregroundStyle(foreground)
+                .multilineTextAlignment(TypographyViewRendering.textAlignment(element.textAlignment))
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(TypographyRendering.resolvedMinimumScaleFactor(element.style))
+            if let mode = TypographyViewRendering.truncationMode(element.style.truncationMode) {
+                text.truncationMode(mode)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            } else {
+                text.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            }
+        }
+    }
+
+    private static func uiFont(for style: ElementStyle) -> UIFont {
+        let size = style.resolvedFontSize
+        let weight: UIFont.Weight = {
+            switch style.fontWeight.lowercased() {
+            case "ultralight": return .ultraLight
+            case "thin": return .thin
+            case "light": return .light
+            case "medium": return .medium
+            case "semibold": return .semibold
+            case "bold": return .bold
+            case "heavy": return .heavy
+            case "black": return .black
+            default: return .regular
+            }
+        }()
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        let design: UIFontDescriptor.SystemDesign = {
+            switch style.fontDesign.lowercased() {
+            case "rounded": return .rounded
+            case "serif": return .serif
+            case "monospaced": return .monospaced
+            default: return .default
+            }
+        }()
+        let descriptor = base.fontDescriptor.withDesign(design) ?? base.fontDescriptor
+        let designed = UIFont(descriptor: descriptor, size: size)
+        if style.usesDynamicType {
+            return UIFontMetrics(forTextStyle: .body).scaledFont(for: designed)
+        }
+        return designed
+    }
+
+    private static func nsTextAlignment(_ value: String?) -> NSTextAlignment {
+        switch value {
+        case "center": .center
+        case "trailing": .right
+        default: .left
         }
     }
 }

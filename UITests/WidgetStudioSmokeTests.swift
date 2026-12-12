@@ -107,7 +107,9 @@ final class WidgetStudioSmokeTests: XCTestCase {
 
         let gridToggle = app.buttons["editor-toggle-grid"]
         XCTAssertTrue(gridToggle.waitForExistence(timeout: 5), "Canvas grid toggle should be available.")
+        let beforeLabel = gridToggle.label
         gridToggle.tap()
+        XCTAssertEqual(gridToggle.label, beforeLabel == "Show grid" ? "Hide grid" : "Show grid", "Toggling the canvas grid should flip its accessibility label.")
         attachScreenshot(of: app, named: "03-widget-editor-background-controls")
     }
 
@@ -137,6 +139,9 @@ final class WidgetStudioSmokeTests: XCTestCase {
         textLayer.tap()
 
         XCTAssertTrue(app.textFields["editor-layer-name"].waitForExistence(timeout: 5), "Layer naming should be available.")
+        XCTAssertTrue(app.descendants(matching: .any)["editor-font-size-control"].waitForExistence(timeout: 5)
+                      || app.staticTexts["Font size"].exists,
+                      "Typography controls should be available.")
         XCTAssertTrue(app.buttons["editor-family-visibility"].exists, "Family visibility controls should be available.")
         XCTAssertTrue(app.buttons["editor-toggle-grid"].exists, "Grid overlay control should remain available.")
         attachScreenshot(of: app, named: "06-phase2-inspector-controls")

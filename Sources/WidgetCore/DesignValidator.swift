@@ -21,11 +21,13 @@ public enum DesignValidationIssue: Equatable, Sendable {
 }
 
 public enum DesignValidator {
-    public static let supportedSchemaVersion = 1
+    /// Latest schema written by this build. Older documents with version 1 remain valid.
+    public static let supportedSchemaVersion = 2
+    public static let supportedSchemaVersions = 1...2
 
     public static func validate(_ document: WidgetDesignDocument) -> [DesignValidationIssue] {
         var issues: [DesignValidationIssue] = []
-        if document.schemaVersion != supportedSchemaVersion {
+        if !supportedSchemaVersions.contains(document.schemaVersion) {
             issues.append(.unsupportedSchema(document.schemaVersion))
         }
         if !isValid(fill: document.background) { issues.append(.invalidBackground) }
@@ -106,7 +108,7 @@ public enum DesignValidator {
 
     private static func isValid(canvasSettings: CanvasSettings) -> Bool {
         canvasSettings.snapIncrement.isFinite
-            && canvasSettings.snapIncrement > 0
+            && canvasSettings.snapIncrement >= 0.001
             && canvasSettings.snapIncrement <= 0.5
     }
 

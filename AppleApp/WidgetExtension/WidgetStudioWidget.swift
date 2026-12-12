@@ -133,16 +133,7 @@ private struct WidgetStudioWidgetView: View {
         let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
         switch element.kind {
         case .text:
-            Text(TypographyViewRendering.attributedContent(element))
-                .font(TypographyViewRendering.font(for: element.style))
-                .tracking(TypographyRendering.resolvedLetterSpacing(element.style))
-                .lineSpacing(max(0, (TypographyRendering.resolvedLineHeightMultiple(element.style) - 1) * element.style.resolvedFontSize))
-                .foregroundStyle(foreground)
-                .multilineTextAlignment(TypographyViewRendering.textAlignment(element.textAlignment))
-                .lineLimit(TypographyRendering.resolvedLineLimit(element.style))
-                .minimumScaleFactor(TypographyRendering.resolvedMinimumScaleFactor(element.style))
-                .truncationMode(TypographyViewRendering.truncationMode(element.style.truncationMode))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: TypographyViewRendering.frameAlignment(element.style.verticalAlignment))
+            TypographyElementView.make(element, foreground: foreground)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(element.style.fill.map { shapeStyle(for: $0) } ?? AnyShapeStyle(foreground))
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))

@@ -86,10 +86,83 @@ public enum ImageAlignment: String, Codable, CaseIterable, Sendable, Identifiabl
     }
 }
 
-public enum FillStyle: Codable, Hashable, Sendable {
+public enum FillStyle: Hashable, Sendable {
     case solid(hex: String)
     case linearGradient(stops: [GradientStop], angleDegrees: Double)
     case radialGradient(stops: [GradientStop], centerX: Double, centerY: Double, startRadius: Double, endRadius: Double)
+}
+
+extension FillStyle: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case solid, linearGradient, radialGradient
+    }
+
+    private struct SolidPayload: Codable {
+        var hex: String
+    }
+
+    private struct LinearPayload: Codable {
+        var stops: [GradientStop]
+        var angleDegrees: Double
+    }
+
+    private struct RadialPayload: Codable {
+        var stops: [GradientStop]
+        var centerX: Double
+        var centerY: Double
+        var startRadius: Double
+        var endRadius: Double
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let solid = try container.decodeIfPresent(SolidPayload.self, forKey: .solid) {
+            self = .solid(hex: solid.hex)
+            return
+        }
+        if let linear = try container.decodeIfPresent(LinearPayload.self, forKey: .linearGradient) {
+            self = .linearGradient(stops: linear.stops, angleDegrees: linear.angleDegrees)
+            return
+        }
+        if let radial = try container.decodeIfPresent(RadialPayload.self, forKey: .radialGradient) {
+            self = .radialGradient(
+                stops: radial.stops,
+                centerX: radial.centerX,
+                centerY: radial.centerY,
+                startRadius: radial.startRadius,
+                endRadius: radial.endRadius
+            )
+            return
+        }
+        // Unknown future fill kinds degrade to a solid so sync/import can continue.
+        self = .solid(hex: "#111318")
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .solid(let hex):
+            try container.encode(SolidPayload(hex: hex), forKey: .solid)
+        case .linearGradient(let stops, let angleDegrees):
+            try container.encode(LinearPayload(stops: stops, angleDegrees: angleDegrees), forKey: .linearGradient)
+        case .radialGradient(let stops, let centerX, let centerY, let startRadius, let endRadius):
+            try container.encode(
+                RadialPayload(
+                    stops: stops,
+                    centerX: centerX,
+                    centerY: centerY,
+                    startRadius: startRadius,
+                    endRadius: endRadius
+                ),
+                forKey: .radialGradient
+            )
+        }
+    }
+
+    public var usesPhase2FillKind: Bool {
+        if case .radialGradient = self { return true }
+        return false
+    }
 }
 
 public struct GradientStop: Codable, Hashable, Sendable {
@@ -235,7 +308,9 @@ extension ElementStyle: Codable {
         try container.encode(lineHeightMultiple, forKey: .lineHeightMultiple)
         try container.encode(letterSpacing, forKey: .letterSpacing)
         try container.encode(textTransform, forKey: .textTransform)
-        try container.encodeIfPresent(lineLimit, forKey: .lineLimit)
+        // Encode explicit null so unlimited text stays unlimited across save/reload.
+        // Missing keys still default to 4 for legacy documents during decode.
+        try container.encode(lineLimit, forKey: .lineLimit)
         try container.encode(minimumScaleFactor, forKey: .minimumScaleFactor)
         try container.encode(truncationMode, forKey: .truncationMode)
         try container.encode(verticalAlignment, forKey: .verticalAlignment)
@@ -421,6 +496,21 @@ extension CanvasSettings: Codable {
     }
 }
 
+public enum DesignDocumentSchema {
+    public static let current = 2
+
+    public static func normalizedVersion(for document: WidgetDesignDocument) -> Int {
+        if document.background.usesPhase2FillKind { return current }
+        if document.elements.contains(where: { $0.style.fill?.usesPhase2FillKind == true }) {
+            return current
+        }
+        if document.savedStyles.contains(where: { $0.style.fill?.usesPhase2FillKind == true }) {
+            return current
+        }
+        return max(document.schemaVersion, 1)
+    }
+}
+
 public struct WidgetDesignDocument: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var schemaVersion: Int
@@ -440,7 +530,7 @@ public struct WidgetDesignDocument: Identifiable, Hashable, Sendable {
 
     public init(
         id: UUID = UUID(),
-        schemaVersion: Int = 1,
+        schemaVersion: Int = DesignDocumentSchema.current,
         name: String,
         family: WidgetFamily = .systemSmall,
         background: FillStyle = .solid(hex: "#111318"),

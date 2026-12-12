@@ -166,14 +166,16 @@ struct CloudDesignRepository {
             .order("updated_at", ascending: false)
             .execute()
             .value
-        return try records.map { record in
+        // Skip unsupported/corrupt remote records instead of aborting the whole sync.
+        // Older clients may write incompatible fill payloads; newer ones may write schema 2.
+        return records.compactMap { record in
             let document = record.document
             guard record.id == document.id,
                   record.name == document.name,
                   record.schemaVersion == document.schemaVersion,
                   record.family == document.family.rawValue,
                   DesignValidator.validate(document).isEmpty else {
-                throw CloudDesignRepositoryError.invalidRemoteDesign(record.id)
+                return nil
             }
             return document
         }

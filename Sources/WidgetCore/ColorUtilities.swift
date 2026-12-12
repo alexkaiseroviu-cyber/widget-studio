@@ -77,9 +77,15 @@ public enum ColorUtilities {
     }
 
     public static func rgb(fromHSB hsb: HSBColor) -> RGBColor {
-        let h = ((hsb.hue.truncatingRemainder(dividingBy: 1)) + 1).truncatingRemainder(dividingBy: 1)
         let s = min(max(hsb.saturation, 0), 1)
         let v = min(max(hsb.brightness, 0), 1)
+        guard hsb.hue.isFinite else {
+            return RGBColor(red: v, green: v, blue: v)
+        }
+        let h = ((hsb.hue.truncatingRemainder(dividingBy: 1)) + 1).truncatingRemainder(dividingBy: 1)
+        guard h.isFinite else {
+            return RGBColor(red: v, green: v, blue: v)
+        }
         let i = floor(h * 6)
         let f = h * 6 - i
         let p = v * (1 - s)

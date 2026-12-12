@@ -16,11 +16,13 @@ public enum DocumentLibraryOperations {
     }
 
     /// Duplicates a design with fresh document/element/group/asset identifiers.
+    /// When `assetStore` is provided, binary asset files are copied to the new filenames.
     public static func duplicate(
         _ document: WidgetDesignDocument,
         nameSuffix: String = " Copy",
-        now: Date = .now
-    ) -> WidgetDesignDocument {
+        now: Date = .now,
+        assetStore: AssetFileStore? = nil
+    ) throws -> WidgetDesignDocument {
         var copy = document
         copy.id = UUID()
         copy.name = document.name + nameSuffix
@@ -30,8 +32,11 @@ public enum DocumentLibraryOperations {
         let elementMap = Dictionary(uniqueKeysWithValues: document.elements.map { ($0.id, UUID()) })
         let groupMap = Dictionary(uniqueKeysWithValues: document.groups.map { ($0.id, UUID()) })
 
-        copy.assets = document.assets.map { asset in
+        copy.assets = try document.assets.map { asset in
             let newID = assetMap[asset.id] ?? UUID()
+            if let assetStore {
+                return try assetStore.duplicate(asset, to: newID)
+            }
             let ext = URL(fileURLWithPath: asset.fileName).pathExtension
             var next = asset
             next.id = newID
@@ -62,6 +67,7 @@ public enum DocumentLibraryOperations {
         copy.savedStyles = document.savedStyles.map { style in
             SavedStyle(id: UUID(), name: style.name, style: style.style)
         }
+        copy.schemaVersion = DesignDocumentSchema.normalizedVersion(for: copy)
         return copy
     }
 

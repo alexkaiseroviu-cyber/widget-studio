@@ -23,6 +23,7 @@ public enum TypographyRendering {
     }
 
     public static func resolvedLineHeightMultiple(_ style: ElementStyle) -> Double {
-        min(max(style.lineHeightMultiple, 0.8), 4)
+        // SwiftUI/WidgetKit lineSpacing only supports additional leading (>= 1.0).
+        min(max(style.lineHeightMultiple, 1), 4)
     }
 }

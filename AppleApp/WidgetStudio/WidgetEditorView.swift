@@ -22,6 +22,8 @@ struct WidgetEditorView: View {
     @State private var showingSaveStylePrompt = false
     @State private var showingDevicePreview = false
     @State private var newStyleName = "My Style"
+    @State private var hexColorDraft = ""
+    @State private var hexDraftElementID: UUID?
     let onSave: (WidgetDesignDocument) -> Void
 
     init(initialDocument: WidgetDesignDocument, onSave: @escaping (WidgetDesignDocument) -> Void) {
@@ -523,6 +525,9 @@ struct WidgetEditorView: View {
                     })
                     Text("\(Int(element.style.fontSize))").font(.caption.monospacedDigit()).frame(width: 28)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Font size")
+                .accessibilityIdentifier("editor-font-size-control")
                 Picker("Weight", selection: binding(for: index, keyPath: \.style.fontWeight)) {
                     ForEach(["ultralight", "light", "regular", "medium", "semibold", "bold", "heavy", "black"], id: \.self) { weight in
                         Text(weight.capitalized).tag(weight)
@@ -538,7 +543,7 @@ struct WidgetEditorView: View {
                 .pickerStyle(.segmented)
                 HStack {
                     Text("Line height").font(.caption)
-                    Slider(value: binding(for: index, keyPath: \.style.lineHeightMultiple), in: 0.8...2.0, step: 0.05, onEditingChanged: { editing in
+                    Slider(value: binding(for: index, keyPath: \.style.lineHeightMultiple), in: 1.0...2.0, step: 0.05, onEditingChanged: { editing in
                         if editing { history.beginGrouping("line-height", current: document) }
                         else { history.endGrouping("line-height") }
                     })
@@ -632,11 +637,13 @@ struct WidgetEditorView: View {
                 Text("\(Int(element.style.shadowY))").font(.caption.monospacedDigit()).frame(width: 24)
             }
             HStack(spacing: 10) {
-                frameField("X", value: binding(for: index, keyPath: \.frame.x))
-                frameField("Y", value: binding(for: index, keyPath: \.frame.y))
-                frameField("W", value: binding(for: index, keyPath: \.frame.width))
-                frameField("H", value: binding(for: index, keyPath: \.frame.height))
+                frameField("X", value: binding(for: index, keyPath: \.frame.x), disabled: element.isLocked)
+                frameField("Y", value: binding(for: index, keyPath: \.frame.y), disabled: element.isLocked)
+                frameField("W", value: binding(for: index, keyPath: \.frame.width), disabled: element.isLocked)
+                frameField("H", value: binding(for: index, keyPath: \.frame.height), disabled: element.isLocked)
             }
+            .disabled(element.isLocked)
+            .opacity(element.isLocked ? 0.45 : 1)
             HStack {
                 Button("Send Back", systemImage: "square.2.layers.3d.down.backward") { moveLayer(element.id, direction: -1) }.disabled(index == 0)
                 Button("Bring Forward", systemImage: "square.2.layers.3d.up.forward") { moveLayer(element.id, direction: 1) }.disabled(index == document.elements.count - 1)
@@ -798,7 +805,14 @@ struct WidgetEditorView: View {
             set: { mode in
                 checkpoint()
                 let start = backgroundGradientStopHex(document.background, stop: 0, fallback: "#111318")
-                let end = backgroundGradientStopHex(document.background, stop: 1, fallback: "#4C6FFF")
+                let end: String = {
+                    switch document.background {
+                    case .linearGradient(let stops, _), .radialGradient(let stops, _, _, _, _):
+                        return stops.indices.contains(1) ? stops[1].hex : "#4C6FFF"
+                    case .solid:
+                        return "#4C6FFF"
+                    }
+                }()
                 let stops = [
                     GradientStop(location: 0, hex: start),
                     GradientStop(location: 1, hex: end)
@@ -869,7 +883,7 @@ struct WidgetEditorView: View {
     private func backgroundGradientStopHex(_ fill: WidgetCore.FillStyle, stop: Int, fallback: String) -> String {
         if case .linearGradient(let stops, _) = fill, stops.indices.contains(stop) { return stops[stop].hex }
         if case .radialGradient(let stops, _, _, _, _) = fill, stops.indices.contains(stop) { return stops[stop].hex }
-        if case .solid(let hex) = fill { return hex }
+        if case .solid(let hex) = fill, stop == 0 { return hex }
         return fallback
     }
 
@@ -927,7 +941,14 @@ struct WidgetEditorView: View {
             set: { mode in
                 checkpoint()
                 let start = shapeGradientStopHex(for: index, stop: 0)
-                let end = shapeGradientStopHex(for: index, stop: 1)
+                let end: String = {
+                    switch document.elements[index].style.fill {
+                    case .some(.linearGradient(let stops, _)), .some(.radialGradient(let stops, _, _, _, _)):
+                        return stops.indices.contains(1) ? stops[1].hex : "#111318"
+                    default:
+                        return "#111318"
+                    }
+                }()
                 let stops = [
                     GradientStop(location: 0, hex: start),
                     GradientStop(location: 1, hex: end)
@@ -1071,11 +1092,12 @@ struct WidgetEditorView: View {
         })
     }
 
-    private func frameField(_ title: String, value: Binding<Double>) -> some View {
+    private func frameField(_ title: String, value: Binding<Double>, disabled: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
             TextField(title, value: value, format: .number.precision(.fractionLength(2)))
                 .keyboardType(.decimalPad).textFieldStyle(.roundedBorder).font(.caption.monospacedDigit())
+                .disabled(disabled)
         }.frame(maxWidth: .infinity)
     }
 
@@ -1259,37 +1281,64 @@ struct WidgetEditorView: View {
                     }
                 }
             }
-            TextField("Hex", text: hexColorBinding(for: index))
+            TextField("Hex", text: hexColorDraftBinding(for: index), onEditingChanged: { editing in
+                if editing {
+                    hexDraftElementID = document.elements[index].id
+                    hexColorDraft = currentHexString(for: index)
+                    history.beginGrouping("hex-color", current: document)
+                } else {
+                    commitHexDraft(for: index)
+                    history.endGrouping("hex-color")
+                }
+            })
                 .textFieldStyle(.roundedBorder)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
                 .font(.caption.monospaced())
                 .accessibilityIdentifier("editor-hex-color")
+                .onSubmit { commitHexDraft(for: index) }
         }
     }
 
-    private func hexColorBinding(for index: Int) -> Binding<String> {
+    private func currentHexString(for index: Int) -> String {
+        if document.elements[index].kind == .shape {
+            return FillStyleRendering.representativeHex(
+                document.elements[index].style.fill ?? .solid(hex: "#FFFFFF"),
+                fallback: "#FFFFFF"
+            )
+        }
+        return document.elements[index].style.foregroundHex ?? "#FFFFFF"
+    }
+
+    private func hexColorDraftBinding(for index: Int) -> Binding<String> {
         Binding(
             get: {
-                if document.elements[index].kind == .shape {
-                    return FillStyleRendering.representativeHex(
-                        document.elements[index].style.fill ?? .solid(hex: "#FFFFFF"),
-                        fallback: "#FFFFFF"
-                    )
+                if hexDraftElementID == document.elements[index].id {
+                    return hexColorDraft
                 }
-                return document.elements[index].style.foregroundHex ?? "#FFFFFF"
+                return currentHexString(for: index)
             },
             set: { value in
-                guard let hex = ColorUtilities.normalizeHex(value) else { return }
-                checkpoint()
-                if document.elements[index].kind == .shape {
-                    document.elements[index].style.fill = .solid(hex: hex)
-                } else {
-                    document.elements[index].style.foregroundHex = hex
-                }
-                commitAndSave()
+                hexDraftElementID = document.elements[index].id
+                hexColorDraft = value
             }
         )
+    }
+
+    private func commitHexDraft(for index: Int) {
+        guard document.elements.indices.contains(index),
+              let hex = ColorUtilities.normalizeHex(hexColorDraft) else {
+            hexColorDraft = currentHexString(for: index)
+            return
+        }
+        checkpoint()
+        if document.elements[index].kind == .shape {
+            document.elements[index].style.fill = .solid(hex: hex)
+        } else {
+            document.elements[index].style.foregroundHex = hex
+        }
+        hexColorDraft = hex
+        commitAndSave()
     }
 
     private func commitAndSave() { document.updatedAt = .now; onSave(document) }
@@ -1439,7 +1488,11 @@ struct WidgetEditorView: View {
         Binding(
             get: { document.backgroundOverlayOpacity },
             set: { value in
-                document.backgroundOverlayOpacity = min(max(value, 0), 1)
+                let opacity = min(max(value, 0), 1)
+                if opacity > 0, document.backgroundOverlayHex == nil {
+                    document.backgroundOverlayHex = "#000000"
+                }
+                document.backgroundOverlayOpacity = opacity
                 commitAndSave()
             }
         )
@@ -1863,7 +1916,9 @@ struct WidgetCanvas: View {
     @State private var gestureStartFrames: [UUID: NormalizedRect] = [:]
     @State private var gestureStartRotations: [UUID: Double] = [:]
     @State private var canvasZoom: CGFloat = 1
+    @State private var canvasPan: CGSize = .zero
     @GestureState private var magnifyBy: CGFloat = 1
+    @GestureState private var panBy: CGSize = .zero
 
     var body: some View {
         GeometryReader { geometry in
@@ -1877,12 +1932,35 @@ struct WidgetCanvas: View {
                 }
             }
             .scaleEffect(canvasZoom * magnifyBy)
+            .offset(
+                x: canvasPan.width + panBy.width,
+                y: canvasPan.height + panBy.height
+            )
             .gesture(
-                MagnificationGesture()
-                    .updating($magnifyBy) { value, state, _ in state = value }
-                    .onEnded { value in
-                        canvasZoom = min(max(canvasZoom * value, 0.75), 2.5)
-                    }
+                SimultaneousGesture(
+                    MagnificationGesture()
+                        .updating($magnifyBy) { value, state, _ in state = value }
+                        .onEnded { value in
+                            canvasZoom = min(max(canvasZoom * value, 0.75), 2.5)
+                        },
+                    DragGesture()
+                        .updating($panBy) { value, state, _ in
+                            guard canvasZoom * magnifyBy > 1.01 else { return }
+                            state = value.translation
+                        }
+                        .onEnded { value in
+                            guard canvasZoom > 1.01 else {
+                                canvasPan = .zero
+                                return
+                            }
+                            canvasPan.width += value.translation.width
+                            canvasPan.height += value.translation.height
+                            let maxOffset = geometry.size.width * (canvasZoom - 1) * 0.5
+                            let maxOffsetY = geometry.size.height * (canvasZoom - 1) * 0.5
+                            canvasPan.width = min(max(canvasPan.width, -maxOffset), maxOffset)
+                            canvasPan.height = min(max(canvasPan.height, -maxOffsetY), maxOffsetY)
+                        }
+                )
             )
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: cornerRadius).stroke(.white.opacity(0.12), lineWidth: 1))
@@ -1897,6 +1975,7 @@ struct WidgetCanvas: View {
     private var canvasChrome: some View {
         HStack(spacing: 6) {
             Button {
+                onGestureBegin()
                 document.canvasSettings.showGrid.toggle()
             } label: {
                 Image(systemName: document.canvasSettings.showGrid ? "grid" : "grid")
@@ -1906,6 +1985,7 @@ struct WidgetCanvas: View {
             .accessibilityIdentifier("editor-toggle-grid")
             Button {
                 canvasZoom = 1
+                canvasPan = .zero
             } label: {
                 Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
             }
@@ -2015,14 +2095,14 @@ struct WidgetCanvas: View {
                 selectedID = element.id
                 selectedIDs = selectionIDs(for: element.id)
             }
-            .accessibilityAction(named: Text("Move left")) { adjustFrame(element.id, dx: -0.025) }
-            .accessibilityAction(named: Text("Move right")) { adjustFrame(element.id, dx: 0.025) }
-            .accessibilityAction(named: Text("Move up")) { adjustFrame(element.id, dy: -0.025) }
-            .accessibilityAction(named: Text("Move down")) { adjustFrame(element.id, dy: 0.025) }
-            .accessibilityAction(named: Text("Increase width")) { adjustFrame(element.id, dw: 0.025) }
-            .accessibilityAction(named: Text("Decrease width")) { adjustFrame(element.id, dw: -0.025) }
-            .accessibilityAction(named: Text("Increase height")) { adjustFrame(element.id, dh: 0.025) }
-            .accessibilityAction(named: Text("Decrease height")) { adjustFrame(element.id, dh: -0.025) }
+            .accessibilityAction(named: Text("Move left")) { if !element.isLocked { adjustFrame(element.id, dx: -0.025) } }
+            .accessibilityAction(named: Text("Move right")) { if !element.isLocked { adjustFrame(element.id, dx: 0.025) } }
+            .accessibilityAction(named: Text("Move up")) { if !element.isLocked { adjustFrame(element.id, dy: -0.025) } }
+            .accessibilityAction(named: Text("Move down")) { if !element.isLocked { adjustFrame(element.id, dy: 0.025) } }
+            .accessibilityAction(named: Text("Increase width")) { if !element.isLocked { adjustFrame(element.id, dw: 0.025) } }
+            .accessibilityAction(named: Text("Decrease width")) { if !element.isLocked { adjustFrame(element.id, dw: -0.025) } }
+            .accessibilityAction(named: Text("Increase height")) { if !element.isLocked { adjustFrame(element.id, dh: 0.025) } }
+            .accessibilityAction(named: Text("Decrease height")) { if !element.isLocked { adjustFrame(element.id, dh: -0.025) } }
             .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2),
                       y: canvasSize.height * (element.frame.y + element.frame.height / 2))
     }
@@ -2036,7 +2116,8 @@ struct WidgetCanvas: View {
     }
 
     private func adjustFrame(_ id: UUID, dx: Double = 0, dy: Double = 0, dw: Double = 0, dh: Double = 0) {
-        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = document.elements.firstIndex(where: { $0.id == id }),
+              !document.elements[index].isLocked else { return }
         onGestureBegin()
         selectedID = id
         var frame = document.elements[index].frame
@@ -2160,16 +2241,7 @@ struct WidgetCanvas: View {
         let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
         switch element.kind {
         case .text:
-            Text(TypographyViewRendering.attributedContent(element))
-                .font(TypographyViewRendering.font(for: element.style))
-                .tracking(TypographyRendering.resolvedLetterSpacing(element.style))
-                .lineSpacing(max(0, (TypographyRendering.resolvedLineHeightMultiple(element.style) - 1) * element.style.resolvedFontSize))
-                .foregroundStyle(foreground)
-                .multilineTextAlignment(TypographyViewRendering.textAlignment(element.textAlignment))
-                .lineLimit(TypographyRendering.resolvedLineLimit(element.style))
-                .minimumScaleFactor(TypographyRendering.resolvedMinimumScaleFactor(element.style))
-                .truncationMode(TypographyViewRendering.truncationMode(element.style.truncationMode))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: TypographyViewRendering.frameAlignment(element.style.verticalAlignment))
+            TypographyElementView.make(element, foreground: foreground)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(shapeFill(element.style))
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))

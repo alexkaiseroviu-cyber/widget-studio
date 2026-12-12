@@ -207,7 +207,7 @@ final class Phase2EditorCapabilitiesTests: XCTestCase {
         XCTAssertEqual(renamed.name, "Renamed")
         XCTAssertNil(DocumentLibraryOperations.rename(renamed, to: "Renamed"))
 
-        let copy = DocumentLibraryOperations.duplicate(original)
+        let copy = try DocumentLibraryOperations.duplicate(original)
         XCTAssertNotEqual(copy.id, original.id)
         XCTAssertEqual(copy.name, "Original Copy")
         XCTAssertNotEqual(copy.elements[0].id, original.elements[0].id)
@@ -247,7 +247,7 @@ final class Phase2EditorCapabilitiesTests: XCTestCase {
         XCTAssertTrue(DesignValidator.validate(document).contains(.invalidBackground))
     }
 
-    func testDuplicateRemapsBackgroundImageAsset() {
+    func testDuplicateRemapsBackgroundImageAsset() throws {
         let assetID = UUID()
         let original = WidgetDesignDocument(
             name: "BG",
@@ -264,12 +264,72 @@ final class Phase2EditorCapabilitiesTests: XCTestCase {
             backgroundOverlayHex: "#111318",
             backgroundOverlayOpacity: 0.35
         )
-        let copy = DocumentLibraryOperations.duplicate(original)
+        let copy = try DocumentLibraryOperations.duplicate(original)
         XCTAssertNotEqual(copy.backgroundImageAssetID, original.backgroundImageAssetID)
         XCTAssertEqual(copy.backgroundImageAssetID, copy.assets.first?.id)
         XCTAssertEqual(copy.backgroundImageContentMode, .fit)
         XCTAssertEqual(copy.backgroundOverlayHex, "#111318")
         XCTAssertEqual(copy.backgroundOverlayOpacity, 0.35, accuracy: 0.0001)
         XCTAssertTrue(DesignValidator.validate(copy).isEmpty)
+    }
+
+    func testDuplicateCopiesAssetBytesWhenStoreProvided() throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let store = AssetFileStore(rootURL: temp)
+        let bytes = Data(repeating: 0xAB, count: 32)
+        let originalAsset = try store.importData(bytes, mimeType: "image/jpeg")
+        let original = WidgetDesignDocument(
+            name: "With Asset",
+            elements: [
+                DesignElement(kind: .image, frame: .init(x: 0.1, y: 0.1, width: 0.4, height: 0.4), assetID: originalAsset.id)
+            ],
+            assets: [originalAsset]
+        )
+        let copy = try DocumentLibraryOperations.duplicate(original, assetStore: store)
+        let copiedAsset = try XCTUnwrap(copy.assets.first)
+        XCTAssertNotEqual(copiedAsset.id, originalAsset.id)
+        XCTAssertEqual(try store.data(for: copiedAsset), bytes)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: temp.appendingPathComponent(copiedAsset.fileName).path))
+    }
+
+    func testLineLimitNilRoundTripsAsUnlimited() throws {
+        var document = WidgetDesignDocument(
+            name: "Unlimited",
+            elements: [
+                DesignElement(
+                    kind: .text,
+                    frame: .init(x: 0.1, y: 0.1, width: 0.5, height: 0.2),
+                    content: "Hi",
+                    style: .init(lineLimit: nil)
+                )
+            ]
+        )
+        document.elements[0].style.lineLimit = nil
+        let data = try DesignDocumentCodec.encodeValidated(document)
+        let decoded = try DesignDocumentCodec.decodeValidated(data)
+        XCTAssertNil(decoded.elements[0].style.lineLimit)
+    }
+
+    func testTrailingResizeDoesNotShiftFixedEdge() {
+        let frame = NormalizedRect(x: 0.5, y: 0.2, width: 0.4, height: 0.3)
+        let resized = EditorTransformOperations.resize(
+            frame: frame,
+            handle: .trailing,
+            deltaX: 0.2,
+            deltaY: 0,
+            aspectRatio: nil,
+            snapIncrement: 0.025
+        )
+        XCTAssertEqual(resized.x, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(resized.width, 0.5, accuracy: 0.0001)
+    }
+
+    func testNonFiniteHSBHueDoesNotTrap() {
+        let rgb = ColorUtilities.rgb(fromHSB: .init(hue: .nan, saturation: 0.5, brightness: 0.8))
+        XCTAssertEqual(rgb.red, 0.8, accuracy: 0.0001)
+        XCTAssertEqual(rgb.green, 0.8, accuracy: 0.0001)
+        XCTAssertEqual(rgb.blue, 0.8, accuracy: 0.0001)
     }
 }

@@ -56,6 +56,13 @@ public struct AssetFileStore: Sendable {
         return data
     }
 
+    /// Copies bytes from an existing asset into a new managed filename for `newID`.
+    @discardableResult
+    public func duplicate(_ asset: AssetReference, to newID: UUID) throws -> AssetReference {
+        let bytes = try data(for: asset)
+        return try importData(bytes, mimeType: asset.mimeType, id: newID)
+    }
+
     public func url(for asset: AssetReference) throws -> URL {
         guard Self.isValidAssetReference(asset) else { throw AssetFileStoreError.invalidFileName }
         return rootURL.appendingPathComponent(asset.fileName, isDirectory: false)

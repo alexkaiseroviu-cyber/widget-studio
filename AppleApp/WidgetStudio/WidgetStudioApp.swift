@@ -222,23 +222,32 @@ final class DesignStore {
         publicationMessage = "Latest design published to WidgetKit."
     }
 
-    func rename(_ id: UUID, to name: String) {
+    @discardableResult
+    func rename(_ id: UUID, to name: String) -> Bool {
         guard let index = designs.firstIndex(where: { $0.id == id }),
-              let renamed = DocumentLibraryOperations.rename(designs[index], to: name) else { return }
+              let renamed = DocumentLibraryOperations.rename(designs[index], to: name) else {
+            return false
+        }
         designs[index] = renamed
         save()
         publish(renamed)
         scheduleAutomaticSync()
+        return true
     }
 
     func duplicateDesign(_ id: UUID) {
         guard let original = designs.first(where: { $0.id == id }) else { return }
-        let copy = DocumentLibraryOperations.duplicate(original)
-        designs.insert(copy, at: 0)
-        save()
-        publish(copy)
-        scheduleAutomaticSync()
-        WidgetSyntaxFeedback.success()
+        do {
+            let copy = try DocumentLibraryOperations.duplicate(original, assetStore: assetStore)
+            designs.insert(copy, at: 0)
+            save()
+            publish(copy)
+            scheduleAutomaticSync()
+            WidgetSyntaxFeedback.success()
+        } catch {
+            publicationMessage = "Could not duplicate design assets: \(error.localizedDescription)"
+            WidgetSyntaxFeedback.warning()
+        }
     }
 
     func delete(_ offsets: IndexSet) {
@@ -518,6 +527,7 @@ struct DesignLibraryView: View {
     @State private var showingRenamePrompt = false
     @State private var renameTarget: WidgetDesignDocument?
     @State private var renameDraft = ""
+    @State private var renameErrorMessage: String?
     @AppStorage("widgetsyntax.feedback.sounds") private var soundEffectsEnabled = true
     @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
@@ -533,15 +543,20 @@ struct DesignLibraryView: View {
                     TextField("Name", text: $renameDraft)
                     Button("Cancel", role: .cancel) {
                         renameTarget = nil
+                        renameErrorMessage = nil
                     }
                     Button("Save") {
-                        if let target = renameTarget {
-                            store.rename(target.id, to: renameDraft)
+                        guard let target = renameTarget else { return }
+                        if store.rename(target.id, to: renameDraft) {
+                            renameTarget = nil
+                            renameErrorMessage = nil
+                        } else {
+                            renameErrorMessage = "Enter a non-empty name that differs from the current one."
+                            showingRenamePrompt = true
                         }
-                        renameTarget = nil
                     }
                 } message: {
-                    Text("Choose a clear name for this widget design.")
+                    Text(renameErrorMessage ?? "Choose a clear name for this widget design.")
                 }
                 .navigationDestination(for: UUID.self) { id in
                     destination(for: id)
@@ -695,7 +710,7 @@ struct DesignLibraryView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(design.name), \(design.family.displayName), updated \(design.updatedAt.formatted())")
+        .accessibilityLabel("\(design.name), \(design.family.displayName), \(design.elements.count) layers, updated \(design.updatedAt.formatted())")
     }
 
     @ToolbarContentBuilder
