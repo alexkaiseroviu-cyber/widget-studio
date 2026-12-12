@@ -48,6 +48,7 @@ targets:
     sources:
       - path: AppleApp/WidgetExtension
       - path: AppleApp/WidgetStudio/WidgetSyntaxBrand.swift
+      - path: AppleApp/WidgetStudio/FillStyleRendering.swift
     info:
       path: AppleApp/WidgetExtension/Info.plist
       properties:

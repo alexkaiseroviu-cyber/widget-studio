@@ -6,18 +6,22 @@ public enum DesignDocumentCodecError: Error, Equatable {
 
 public enum DesignDocumentCodec {
     public static func encode(_ document: WidgetDesignDocument) throws -> Data {
+        var normalized = document
+        normalized.schemaVersion = DesignDocumentSchema.normalizedVersion(for: normalized)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(document)
+        return try encoder.encode(normalized)
     }
 
     /// Encodes only documents that satisfy the current schema and integrity rules.
     public static func encodeValidated(_ document: WidgetDesignDocument) throws -> Data {
-        let issues = DesignValidator.validate(document)
+        var normalized = document
+        normalized.schemaVersion = DesignDocumentSchema.normalizedVersion(for: normalized)
+        let issues = DesignValidator.validate(normalized)
         guard issues.isEmpty else {
             throw DesignDocumentCodecError.invalidDocument(issues)
         }
-        return try encode(document)
+        return try encode(normalized)
     }
 
     public static func decode(_ data: Data) throws -> WidgetDesignDocument {

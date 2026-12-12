@@ -54,8 +54,14 @@ private struct WidgetStudioWidgetView: View {
             }
         }
         .containerBackground(for: .widget) {
-            if let document = entry.document { background(for: document.background) }
-            else { Color(red: 0.07, green: 0.08, blue: 0.11) }
+            if let document = entry.document {
+                FillStyleRendering.documentBackground(
+                    document,
+                    image: FillStyleRendering.loadBackgroundImage(for: document)
+                )
+            } else {
+                Color(red: 0.07, green: 0.08, blue: 0.11)
+            }
         }
     }
 
@@ -80,14 +86,19 @@ private struct WidgetStudioWidgetView: View {
     }
 
     private func designView(_ document: WidgetDesignDocument) -> some View {
+        let family = mappedFamily
         GeometryReader { proxy in
             ZStack {
-                background(for: document.background)
-                ForEach(document.elements.filter(\.isVisible)) { element in
+                FillStyleRendering.documentBackground(
+                    document,
+                    image: FillStyleRendering.loadBackgroundImage(for: document)
+                )
+                ForEach(EditorTransformOperations.elementsVisible(in: document, family: family)) { element in
                     elementView(element)
                         .frame(width: max(1, proxy.size.width * element.frame.width),
                                height: max(1, proxy.size.height * element.frame.height))
                         .clipped()
+                        .rotationEffect(.degrees(element.rotationDegrees))
                         .shadow(color: Color(hex: element.style.shadowHex ?? "#000000").opacity(element.style.shadowHex == nil ? 0 : 0.7), radius: element.style.shadowRadius, x: element.style.shadowX, y: element.style.shadowY)
                         .position(x: proxy.size.width * (element.frame.x + element.frame.width / 2),
                                   y: proxy.size.height * (element.frame.y + element.frame.height / 2))
@@ -97,42 +108,32 @@ private struct WidgetStudioWidgetView: View {
         .clipShape(RoundedRectangle(cornerRadius: widgetCornerRadius))
     }
 
-    @ViewBuilder private func background(for fill: WidgetCore.FillStyle) -> some View {
-        switch fill {
-        case .solid(let hex): Color(hex: hex)
-        case .linearGradient(let stops, let angle):
-            let gradientStops = stops.sorted { $0.location < $1.location }.map {
-                Gradient.Stop(color: Color(hex: $0.hex), location: $0.location)
-            }
-            LinearGradient(stops: gradientStops.isEmpty
-                ? [Gradient.Stop(color: Color(hex: "#111318"), location: 0),
-                   Gradient.Stop(color: Color(hex: "#111318"), location: 1)]
-                : gradientStops,
-                startPoint: gradientStart(angle), endPoint: gradientEnd(angle))
+    private var mappedFamily: WidgetCore.WidgetFamily {
+        switch family {
+        case .systemSmall: .systemSmall
+        case .systemMedium: .systemMedium
+        case .systemLarge: .systemLarge
+        case .systemExtraLarge: .systemExtraLarge
+        case .accessoryInline: .accessoryInline
+        case .accessoryCircular: .accessoryCircular
+        case .accessoryRectangular: .accessoryRectangular
+        default: .systemSmall
         }
     }
 
+    @ViewBuilder private func background(for fill: WidgetCore.FillStyle) -> some View {
+        FillStyleRendering.backgroundView(fill)
+    }
+
     private func shapeStyle(for fill: WidgetCore.FillStyle) -> AnyShapeStyle {
-        switch fill {
-        case .solid(let hex): return AnyShapeStyle(Color(hex: hex))
-        case .linearGradient(let stops, let angle):
-            let gradientStops = stops.sorted { $0.location < $1.location }.map {
-                Gradient.Stop(color: Color(hex: $0.hex), location: $0.location)
-            }
-            let safeStops = gradientStops.isEmpty
-                ? [Gradient.Stop(color: Color(hex: "#111318"), location: 0),
-                   Gradient.Stop(color: Color(hex: "#111318"), location: 1)]
-                : gradientStops
-            return AnyShapeStyle(LinearGradient(stops: safeStops,
-                startPoint: gradientStart(angle), endPoint: gradientEnd(angle)))
-        }
+        FillStyleRendering.shapeStyle(fill)
     }
 
     @ViewBuilder private func elementView(_ element: DesignElement) -> some View {
         let foreground = Color(hex: element.style.foregroundHex ?? "#FFFFFF").opacity(element.style.opacity)
         switch element.kind {
         case .text:
-            Text(element.content).font(.system(size: element.style.resolvedFontSize, weight: fontWeight(element.style.fontWeight), design: fontDesign(element.style.fontDesign))).foregroundStyle(foreground).multilineTextAlignment(textAlignment(element.textAlignment)).frame(maxWidth: .infinity).minimumScaleFactor(0.45).lineLimit(4)
+            TypographyElementView.make(element, foreground: foreground)
         case .shape:
             RoundedRectangle(cornerRadius: element.style.cornerRadius).fill(element.style.fill.map { shapeStyle(for: $0) } ?? AnyShapeStyle(foreground))
                 .overlay(RoundedRectangle(cornerRadius: element.style.cornerRadius).stroke(Color(hex: element.style.borderHex ?? "#FFFFFF").opacity(element.style.borderWidth > 0 ? 1 : 0), lineWidth: element.style.borderWidth))

@@ -282,7 +282,7 @@ public enum EditorDocumentOperations {
 
     // MARK: - Movement
 
-    /// Translates selected frames by a delta, clamping the selection as a unit inside the canvas.
+    /// Translates selected unlocked frames by a delta, clamping the selection as a unit inside the canvas.
     public static func moveElements(
         _ elements: [DesignElement],
         selectedIDs: Set<UUID>,
@@ -290,7 +290,7 @@ public enum EditorDocumentOperations {
         deltaY: Double,
         snapIncrement: Double = 0.025
     ) -> [DesignElement]? {
-        let ids = sanitizeSelection(selectedIDs, in: elements)
+        let ids = EditorTransformOperations.unlockedSelection(selectedIDs, in: elements)
         guard !ids.isEmpty else { return nil }
 
         let starts = elements.filter { ids.contains($0.id) }.map(\.frame)
