@@ -132,7 +132,7 @@ final class EditorDocumentOperationsTests: XCTestCase {
 
     // MARK: - Clipboard / duplication
 
-    func testPasteCreatesFreshIDsOffsetFramesAndPreservesAssets() {
+    func testPasteCreatesFreshIDsOffsetFramesAndPreservesAssets() throws {
         let assetID = UUID()
         let asset = AssetReference(
             id: assetID,
@@ -160,27 +160,27 @@ final class EditorDocumentOperationsTests: XCTestCase {
 
         XCTAssertEqual(pasted?.pastedIDs, [newID])
         XCTAssertEqual(pasted?.document.elements.count, 2)
-        let copy = pasted?.document.elements.last
-        XCTAssertEqual(copy?.id, newID)
-        XCTAssertNotEqual(copy?.id, source.id)
-        XCTAssertEqual(copy?.assetID, assetID)
-        XCTAssertEqual(copy?.content, "Photo")
-        XCTAssertEqual(copy?.style.opacity, 0.8, accuracy: 0.0001)
-        XCTAssertEqual(copy?.imageContentMode, .fill)
-        XCTAssertEqual(copy?.frame.x, 0.14, accuracy: 0.0001)
-        XCTAssertEqual(copy?.frame.y, 0.24, accuracy: 0.0001)
+        let copy = try XCTUnwrap(pasted?.document.elements.last)
+        XCTAssertEqual(copy.id, newID)
+        XCTAssertNotEqual(copy.id, source.id)
+        XCTAssertEqual(copy.assetID, assetID)
+        XCTAssertEqual(copy.content, "Photo")
+        XCTAssertEqual(copy.style.opacity, 0.8, accuracy: 0.0001)
+        XCTAssertEqual(copy.imageContentMode, .fill)
+        XCTAssertEqual(copy.frame.x, 0.14, accuracy: 0.0001)
+        XCTAssertEqual(copy.frame.y, 0.24, accuracy: 0.0001)
         XCTAssertEqual(pasted?.document.assets, [asset])
     }
 
-    func testPasteClampsDuplicatedFramesInsideCanvas() {
+    func testPasteClampsDuplicatedFramesInsideCanvas() throws {
         let source = element(x: 0.97, y: 0.96, width: 0.05, height: 0.05)
         let document = WidgetDesignDocument(name: "Doc", elements: [source])
 
         let pasted = EditorDocumentOperations.pasteElements(document, clipboard: [source])
-        let copy = pasted?.document.elements.last
+        let copy = try XCTUnwrap(pasted?.document.elements.last)
 
-        XCTAssertEqual(copy?.frame.x, 0.95, accuracy: 0.0001)
-        XCTAssertEqual(copy?.frame.y, 0.95, accuracy: 0.0001)
+        XCTAssertEqual(copy.frame.x, 0.95, accuracy: 0.0001)
+        XCTAssertEqual(copy.frame.y, 0.95, accuracy: 0.0001)
     }
 
     func testPasteRematerializesGroupsWithFreshIdentifiers() {
@@ -206,7 +206,10 @@ final class EditorDocumentOperationsTests: XCTestCase {
         XCTAssertEqual(Set(created?.elementIDs ?? []), [newA, newB])
         XCTAssertEqual(pasted?.document.elements[2].groupID, newGroupID)
         XCTAssertEqual(pasted?.document.elements[3].groupID, newGroupID)
-        XCTAssertFalse(pasted?.document.elements.contains { $0.groupID == groupID } ?? true)
+        // Original members keep their group; pasted copies must use the fresh ID.
+        XCTAssertEqual(pasted?.document.elements[0].groupID, groupID)
+        XCTAssertEqual(pasted?.document.elements[1].groupID, groupID)
+        XCTAssertNotEqual(newGroupID, groupID)
     }
 
     func testPasteAfterUngroupStillRecreatesClipboardGroup() {
@@ -327,37 +330,37 @@ final class EditorDocumentOperationsTests: XCTestCase {
 
     // MARK: - Movement
 
-    func testGroupedMoveKeepsSpacingAndClampsToCanvas() {
+    func testGroupedMoveKeepsSpacingAndClampsToCanvas() throws {
         let a = element(x: 0.7, y: 0.1, width: 0.1, height: 0.1)
         let b = element(x: 0.8, y: 0.2, width: 0.1, height: 0.1)
-        let moved = EditorDocumentOperations.moveElements(
+        let moved = try XCTUnwrap(EditorDocumentOperations.moveElements(
             [a, b],
             selectedIDs: [a.id, b.id],
             deltaX: 0.2,
             deltaY: 0,
             snapIncrement: 0
-        )
+        ))
 
-        XCTAssertEqual(moved?[0].frame.x, 0.8, accuracy: 0.0001)
-        XCTAssertEqual(moved?[1].frame.x, 0.9, accuracy: 0.0001)
+        XCTAssertEqual(moved[0].frame.x, 0.8, accuracy: 0.0001)
+        XCTAssertEqual(moved[1].frame.x, 0.9, accuracy: 0.0001)
         XCTAssertEqual(
-            (moved?[1].frame.x ?? 0) - (moved?[0].frame.x ?? 0),
+            moved[1].frame.x - moved[0].frame.x,
             0.1,
             accuracy: 0.0001
         )
     }
 
-    func testIndividualMoveAppliesSnapAndBounds() {
+    func testIndividualMoveAppliesSnapAndBounds() throws {
         let a = element(x: 0.1, y: 0.1, width: 0.2, height: 0.2)
-        let moved = EditorDocumentOperations.moveElements(
+        let moved = try XCTUnwrap(EditorDocumentOperations.moveElements(
             [a],
             selectedIDs: [a.id],
             deltaX: 0.03,
             deltaY: -0.2
-        )
+        ))
 
-        XCTAssertEqual(moved?[0].frame.x, 0.125, accuracy: 0.0001)
-        XCTAssertEqual(moved?[0].frame.y, 0, accuracy: 0.0001)
+        XCTAssertEqual(moved[0].frame.x, 0.125, accuracy: 0.0001)
+        XCTAssertEqual(moved[0].frame.y, 0, accuracy: 0.0001)
     }
 
     func testMoveNoOpForEmptyOrBlockedDelta() {
@@ -392,7 +395,7 @@ final class EditorDocumentOperationsTests: XCTestCase {
             frame: .init(x: 0.7, y: 0.1, width: 0.2, height: 0.2),
             groupID: groupID
         )
-        var document = WidgetDesignDocument(
+        let document = WidgetDesignDocument(
             name: "Doc",
             elements: [image, shared, sibling],
             groups: [DesignGroup(id: groupID, name: "Pair", elementIDs: [image.id, sibling.id])],
