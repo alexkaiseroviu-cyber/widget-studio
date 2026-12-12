@@ -10,6 +10,9 @@ on:
   push:
     branches:
       - main
+      # Temporary: pull_request events currently fail with Actions startup_failure
+      # before any job is created. Keep PR validation alive via branch pushes.
+      - 'cursor/**'
     paths:
       - '**/*.swift'
       - 'Package.swift'
