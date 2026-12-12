@@ -37,7 +37,8 @@ permissions:
 jobs:
   build:
     name: Lint, unit tests, and iOS build
-    runs-on: macos-15-intel
+    # Use standard arm64 macOS 15 runners (macos-15-intel is a larger paid SKU).
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -119,7 +120,7 @@ jobs:
 
   ui-tests:
     name: iPhone simulator UI smoke test
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -204,7 +205,7 @@ jobs:
 
   codeql:
     name: CodeQL security analysis
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Check out source
