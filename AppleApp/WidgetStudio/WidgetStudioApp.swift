@@ -222,6 +222,25 @@ final class DesignStore {
         publicationMessage = "Latest design published to WidgetKit."
     }
 
+    func rename(_ id: UUID, to name: String) {
+        guard let index = designs.firstIndex(where: { $0.id == id }),
+              let renamed = DocumentLibraryOperations.rename(designs[index], to: name) else { return }
+        designs[index] = renamed
+        save()
+        publish(renamed)
+        scheduleAutomaticSync()
+    }
+
+    func duplicateDesign(_ id: UUID) {
+        guard let original = designs.first(where: { $0.id == id }) else { return }
+        let copy = DocumentLibraryOperations.duplicate(original)
+        designs.insert(copy, at: 0)
+        save()
+        publish(copy)
+        scheduleAutomaticSync()
+        WidgetSyntaxFeedback.success()
+    }
+
     func delete(_ offsets: IndexSet) {
         let deleted = offsets.compactMap { designs.indices.contains($0) ? designs[$0] : nil }
         let deletionTime = Date()
@@ -496,6 +515,9 @@ struct DesignLibraryView: View {
     @State private var showingTemplates = false
     @State private var showingAccount = false
     @State private var showingFeedbackPreferences = false
+    @State private var showingRenamePrompt = false
+    @State private var renameTarget: WidgetDesignDocument?
+    @State private var renameDraft = ""
     @AppStorage("widgetsyntax.feedback.sounds") private var soundEffectsEnabled = true
     @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
@@ -506,6 +528,20 @@ struct DesignLibraryView: View {
                 .toolbar {
                     ToolbarItem(placement: .principal) { WidgetSyntaxWordmark() }
                     libraryToolbar
+                }
+                .alert("Rename design", isPresented: $showingRenamePrompt) {
+                    TextField("Name", text: $renameDraft)
+                    Button("Cancel", role: .cancel) {
+                        renameTarget = nil
+                    }
+                    Button("Save") {
+                        if let target = renameTarget {
+                            store.rename(target.id, to: renameDraft)
+                        }
+                        renameTarget = nil
+                    }
+                } message: {
+                    Text("Choose a clear name for this widget design.")
                 }
                 .navigationDestination(for: UUID.self) { id in
                     destination(for: id)
@@ -606,6 +642,24 @@ struct DesignLibraryView: View {
                 NavigationLink(value: design.id) {
                     designRow(design)
                 }
+                .contextMenu {
+                    Button("Rename", systemImage: "pencil") {
+                        renameTarget = design
+                        renameDraft = design.name
+                        showingRenamePrompt = true
+                    }
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        store.duplicateDesign(design.id)
+                    }
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        if let index = store.designs.firstIndex(where: { $0.id == design.id }) {
+                            store.delete(IndexSet(integer: index))
+                        }
+                    }
+                }
+                .accessibilityAction(named: Text("Duplicate design")) {
+                    store.duplicateDesign(design.id)
+                }
             }
             .onDelete(perform: store.delete)
             }
@@ -620,13 +674,28 @@ struct DesignLibraryView: View {
             RoundedRectangle(cornerRadius: 12)
                 .fill(WidgetSyntaxTheme.elevatedSurface)
                 .frame(width: 54, height: 54)
-                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(WidgetSyntaxTheme.primaryAccentText))
+                .overlay(
+                    FillStyleRendering.documentBackground(
+                        design,
+                        image: FillStyleRendering.loadBackgroundImage(for: design)
+                    )
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .padding(6)
+                )
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(WidgetSyntaxTheme.border, lineWidth: 1))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(design.name).font(.headline)
-                Text(design.family.rawValue).font(.caption).foregroundStyle(.secondary)
+                Text("\(design.family.displayName) · \(design.elements.count) layers")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(design.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(design.name), \(design.family.displayName), updated \(design.updatedAt.formatted())")
     }
 
     @ToolbarContentBuilder

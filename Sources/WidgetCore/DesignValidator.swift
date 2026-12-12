@@ -15,13 +15,34 @@ public enum DesignValidationIssue: Equatable, Sendable {
     case missingAsset(UUID)
     case duplicateGroupMembership(UUID)
     case inconsistentGroupMembership(UUID)
+    case invalidRotation(UUID)
+    case invalidCanvasSettings
+    case invalidFamilyVisibility(UUID)
 }
 
 public enum DesignValidator {
+    public static let supportedSchemaVersion = 1
+
     public static func validate(_ document: WidgetDesignDocument) -> [DesignValidationIssue] {
         var issues: [DesignValidationIssue] = []
-        if document.schemaVersion != 1 { issues.append(.unsupportedSchema(document.schemaVersion)) }
+        if document.schemaVersion != supportedSchemaVersion {
+            issues.append(.unsupportedSchema(document.schemaVersion))
+        }
         if !isValid(fill: document.background) { issues.append(.invalidBackground) }
+        if !isValid(canvasSettings: document.canvasSettings) {
+            issues.append(.invalidCanvasSettings)
+        }
+        if let overlay = document.backgroundOverlayHex, !isValid(hex: overlay) {
+            issues.append(.invalidBackground)
+        }
+        if !document.backgroundOverlayOpacity.isFinite
+            || !(0...1).contains(document.backgroundOverlayOpacity) {
+            issues.append(.invalidBackground)
+        }
+        if let assetID = document.backgroundImageAssetID,
+           !document.assets.contains(where: { $0.id == assetID }) {
+            issues.append(.missingAsset(assetID))
+        }
         for preset in document.savedStyles where !isValid(style: preset.style) {
             issues.append(.invalidSavedStyle(preset.id))
         }
@@ -38,6 +59,12 @@ public enum DesignValidator {
             }
             if !element.style.opacity.isFinite || !(0...1).contains(element.style.opacity) {
                 issues.append(.invalidOpacity(element.id))
+            }
+            if !element.rotationDegrees.isFinite {
+                issues.append(.invalidRotation(element.id))
+            }
+            if let families = element.visibleFamilies, families.isEmpty {
+                issues.append(.invalidFamilyVisibility(element.id))
             }
             if !isValid(style: element.style)
                 || (element.textAlignment.map { !["leading", "center", "trailing"].contains($0.lowercased()) } ?? false) {
@@ -77,12 +104,23 @@ public enum DesignValidator {
         return issues
     }
 
+    private static func isValid(canvasSettings: CanvasSettings) -> Bool {
+        canvasSettings.snapIncrement.isFinite
+            && canvasSettings.snapIncrement > 0
+            && canvasSettings.snapIncrement <= 0.5
+    }
+
     private static func isValid(style: ElementStyle) -> Bool {
         guard style.borderWidth.isFinite, style.borderWidth >= 0,
               style.cornerRadius.isFinite, style.cornerRadius >= 0,
               style.shadowRadius.isFinite, style.shadowRadius >= 0,
               style.shadowX.isFinite, style.shadowY.isFinite,
-              style.fontSize.isFinite, style.fontSize > 0 else { return false }
+              style.fontSize.isFinite, style.fontSize > 0,
+              style.lineHeightMultiple.isFinite, style.lineHeightMultiple > 0, style.lineHeightMultiple <= 4,
+              style.letterSpacing.isFinite, style.letterSpacing >= -10, style.letterSpacing <= 40,
+              style.minimumScaleFactor.isFinite, (0.1...1).contains(style.minimumScaleFactor)
+        else { return false }
+        if let limit = style.lineLimit, limit < 1 || limit > 20 { return false }
         if let color = style.foregroundHex, !isValid(hex: color) { return false }
         if let color = style.borderHex, !isValid(hex: color) { return false }
         if let color = style.shadowHex, !isValid(hex: color) { return false }
@@ -100,14 +138,24 @@ public enum DesignValidator {
             return isValid(hex: hex)
         case .linearGradient(let stops, let angle):
             guard angle.isFinite, stops.count >= 2 else { return false }
-            var previousLocation = -Double.infinity
-            for stop in stops {
-                guard stop.location.isFinite, (0...1).contains(stop.location),
-                      stop.location >= previousLocation, isValid(hex: stop.hex) else { return false }
-                previousLocation = stop.location
-            }
-            return true
+            return areValid(stops: stops)
+        case .radialGradient(let stops, let centerX, let centerY, let startRadius, let endRadius):
+            guard [centerX, centerY, startRadius, endRadius].allSatisfy(\.isFinite),
+                  (0...1).contains(centerX), (0...1).contains(centerY),
+                  startRadius >= 0, endRadius > startRadius, endRadius <= 2,
+                  stops.count >= 2 else { return false }
+            return areValid(stops: stops)
         }
+    }
+
+    private static func areValid(stops: [GradientStop]) -> Bool {
+        var previousLocation = -Double.infinity
+        for stop in stops {
+            guard stop.location.isFinite, (0...1).contains(stop.location),
+                  stop.location >= previousLocation, isValid(hex: stop.hex) else { return false }
+            previousLocation = stop.location
+        }
+        return true
     }
 
     private static func isValid(hex: String) -> Bool {
