@@ -61,9 +61,9 @@ final class WidgetStudioElementToolsTests: XCTestCase {
         XCTAssertTrue(app.buttons["editor-send-to-back"].exists)
         XCTAssertTrue(app.buttons["editor-bring-to-front"].exists)
 
-        let editMenu = app.buttons["editor-edit-selection-menu"]
-        XCTAssertTrue(editMenu.exists)
-        XCTAssertTrue(editMenu.isHittable)
+        // The Edit control lives in the horizontal tool strip and may require
+        // scrolling on compact widths; existence is enough for this smoke check.
+        XCTAssertTrue(app.buttons["editor-edit-selection-menu"].exists)
     }
 
 }

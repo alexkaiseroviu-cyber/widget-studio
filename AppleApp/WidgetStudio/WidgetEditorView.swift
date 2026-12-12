@@ -11,6 +11,7 @@ struct WidgetEditorView: View {
     @State private var selectedLayerIDs: Set<UUID> = []
     @State private var multiSelectionEnabled = false
     @State private var copiedElements: [DesignElement] = []
+    @State private var copiedAssets: [AssetReference] = []
     @State private var history = DesignHistory()
     @State private var showingLayers = true
     @State private var showingInspector = true
@@ -294,7 +295,6 @@ struct WidgetEditorView: View {
             .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
-                WidgetSyntaxFeedback.selection()
                 selectLayer(element.id)
             }
             .accessibilityAction(named: Text("Move layer forward")) {
@@ -1217,13 +1217,16 @@ struct WidgetEditorView: View {
     private func copySelectedLayers() {
         let ids = EditorDocumentOperations.sanitizeSelection(activeSelectionIDs, in: document.elements)
         copiedElements = document.elements.filter { ids.contains($0.id) }
+        let assetIDs = Set(copiedElements.compactMap(\.assetID))
+        copiedAssets = document.assets.filter { assetIDs.contains($0.id) }
         WidgetSyntaxFeedback.selection()
     }
 
     private func pasteCopiedLayers() {
         guard let pasted = EditorDocumentOperations.pasteElements(
             document,
-            clipboard: copiedElements
+            clipboard: copiedElements,
+            clipboardAssets: copiedAssets
         ) else { return }
         checkpoint()
         document = pasted.document
@@ -1433,20 +1436,17 @@ struct WidgetCanvas: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if isSelected {
-                    // Keep the visible handle compact while expanding the touch target
-                    // for small-phone thumbs and VoiceOver discoverability.
-                    ZStack {
-                        Circle()
-                            .fill(.clear)
-                            .frame(width: 44, height: 44)
-                        Circle().fill(.white).frame(width: 18, height: 18)
-                            .overlay(Circle().stroke(WidgetSyntaxTheme.aqua, lineWidth: 2))
-                    }
-                    .contentShape(Circle())
-                    .offset(x: 7, y: 7)
-                    .accessibilityLabel("Resize handle")
-                    .accessibilityHint("Drag to change the width and height of the selected layer.")
-                    .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
+                    // Keep the visible handle compact. Offset the hit target mostly
+                    // outside the layer so move drags on the body stay reachable, and
+                    // rely on the layer's resize accessibility actions for VoiceOver
+                    // because the parent uses a flattened accessibility element.
+                    Circle().fill(.white).frame(width: 18, height: 18)
+                        .overlay(Circle().stroke(WidgetSyntaxTheme.aqua, lineWidth: 2))
+                        .frame(width: 36, height: 36, alignment: .bottomTrailing)
+                        .contentShape(Rectangle())
+                        .offset(x: 14, y: 14)
+                        .accessibilityHidden(true)
+                        .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -1513,24 +1513,23 @@ struct WidgetCanvas: View {
                     WidgetSyntaxFeedback.lightImpact()
                 }
                 let movingIDs = selectedIDs.contains(element.id) ? selectedIDs : Set([element.id])
-                let starts = movingIDs.compactMap { id -> NormalizedRect? in
-                    guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return nil }
-                    return gestureStartFrames[id] ?? document.elements[index].frame
-                }
-                guard !starts.isEmpty else { return }
-                let rawDX = value.translation.width / canvasSize.width
-                let rawDY = value.translation.height / canvasSize.height
-                let minimumDX = -(starts.map(\.x).min() ?? 0)
-                let maximumDX = 1 - (starts.map { $0.x + $0.width }.max() ?? 1)
-                let minimumDY = -(starts.map(\.y).min() ?? 0)
-                let maximumDY = 1 - (starts.map { $0.y + $0.height }.max() ?? 1)
-                let deltaX = min(max(rawDX, minimumDX), maximumDX)
-                let deltaY = min(max(rawDY, minimumDY), maximumDY)
+                // Rebuild from gesture-start frames so shared clamp/snap logic stays
+                // continuous across drag updates instead of compounding on live frames.
+                var bases = document.elements
                 for movingID in movingIDs {
-                    guard let index = document.elements.firstIndex(where: { $0.id == movingID }),
+                    guard let index = bases.firstIndex(where: { $0.id == movingID }),
                           let start = gestureStartFrames[movingID] else { continue }
-                    document.elements[index].frame.x = min(max(snapped(start.x + deltaX), 0), 1 - start.width)
-                    document.elements[index].frame.y = min(max(snapped(start.y + deltaY), 0), 1 - start.height)
+                    bases[index].frame = start
+                }
+                let rawDX = Double(value.translation.width / canvasSize.width)
+                let rawDY = Double(value.translation.height / canvasSize.height)
+                if let moved = EditorDocumentOperations.moveElements(
+                    bases,
+                    selectedIDs: movingIDs,
+                    deltaX: rawDX,
+                    deltaY: rawDY
+                ) {
+                    document.elements = moved
                 }
             }
             .onEnded { _ in

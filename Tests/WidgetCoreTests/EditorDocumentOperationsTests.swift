@@ -261,6 +261,40 @@ final class EditorDocumentOperationsTests: XCTestCase {
         XCTAssertNil(EditorDocumentOperations.pasteElements(document, clipboard: []))
     }
 
+    func testPasteRestoresClipboardAssetsAfterSourceDeletion() throws {
+        let assetID = UUID()
+        let asset = AssetReference(
+            id: assetID,
+            fileName: "\(assetID.uuidString.lowercased()).jpg",
+            mimeType: "image/jpeg",
+            byteCount: 64
+        )
+        let image = DesignElement(
+            kind: .image,
+            frame: .init(x: 0.1, y: 0.1, width: 0.4, height: 0.4),
+            assetID: assetID
+        )
+        let document = WidgetDesignDocument(name: "Doc", elements: [image], assets: [asset])
+        let clipboard = [image]
+        let clipboardAssets = [asset]
+        let emptied = try XCTUnwrap(
+            EditorDocumentOperations.deleteElements(document, selectedIDs: [image.id])
+        )
+        XCTAssertTrue(emptied.assets.isEmpty)
+
+        let pasted = try XCTUnwrap(
+            EditorDocumentOperations.pasteElements(
+                emptied,
+                clipboard: clipboard,
+                clipboardAssets: clipboardAssets
+            )
+        )
+
+        XCTAssertEqual(pasted.document.assets, [asset])
+        XCTAssertEqual(pasted.document.elements.first?.assetID, assetID)
+        XCTAssertTrue(DesignValidator.validate(pasted.document).isEmpty)
+    }
+
     // MARK: - Layer order
 
     func testReorderToFrontAndBackPreservesRelativeOrder() {
@@ -361,6 +395,19 @@ final class EditorDocumentOperationsTests: XCTestCase {
 
         XCTAssertEqual(moved[0].frame.x, 0.125, accuracy: 0.0001)
         XCTAssertEqual(moved[0].frame.y, 0, accuracy: 0.0001)
+    }
+
+    func testMoveSnapIsReClampedInsideCanvas() throws {
+        let a = element(x: 0.5, y: 0.1, width: 0.26, height: 0.2)
+        let moved = try XCTUnwrap(EditorDocumentOperations.moveElements(
+            [a],
+            selectedIDs: [a.id],
+            deltaX: 0.24,
+            deltaY: 0
+        ))
+
+        XCTAssertLessThanOrEqual(moved[0].frame.x + moved[0].frame.width, 1)
+        XCTAssertEqual(moved[0].frame.x, 0.74, accuracy: 0.0001)
     }
 
     func testMoveNoOpForEmptyOrBlockedDelta() {

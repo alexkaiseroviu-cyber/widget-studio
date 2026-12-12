@@ -132,6 +132,7 @@ public enum EditorDocumentOperations {
     public static func pasteElements(
         _ document: WidgetDesignDocument,
         clipboard: [DesignElement],
+        clipboardAssets: [AssetReference] = [],
         offset: Double = duplicationOffset,
         newElementIDs: [UUID]? = nil,
         newGroupIDs: [UUID: UUID]? = nil
@@ -173,6 +174,17 @@ public enum EditorDocumentOperations {
         var updated = document
         updated.elements.append(contentsOf: copies)
 
+        // Restore any clipboard assets that were removed after copy (for example when
+        // the only remaining source element was deleted before paste).
+        let existingAssetIDs = Set(updated.assets.map(\.id))
+        let neededAssetIDs = Set(copies.compactMap(\.assetID))
+        let assetsByID = Dictionary(uniqueKeysWithValues: clipboardAssets.map { ($0.id, $0) })
+        for assetID in neededAssetIDs where !existingAssetIDs.contains(assetID) {
+            if let asset = assetsByID[assetID] {
+                updated.assets.append(asset)
+            }
+        }
+
         let existingGroupNames = Dictionary(uniqueKeysWithValues: document.groups.map { ($0.id, $0.name) })
         for (sourceGroupID, newGroupID) in groupIDMap {
             let memberIDs = copies.filter { $0.groupID == newGroupID }.map(\.id)
@@ -194,9 +206,12 @@ public enum EditorDocumentOperations {
         let ids = sanitizeSelection(selectedIDs, in: document.elements)
         guard !ids.isEmpty else { return nil }
         let clipboard = document.elements.filter { ids.contains($0.id) }
+        let assetIDs = Set(clipboard.compactMap(\.assetID))
+        let clipboardAssets = document.assets.filter { assetIDs.contains($0.id) }
         return pasteElements(
             document,
             clipboard: clipboard,
+            clipboardAssets: clipboardAssets,
             offset: offset,
             newElementIDs: newElementIDs,
             newGroupIDs: newGroupIDs
@@ -285,14 +300,11 @@ public enum EditorDocumentOperations {
         return elements.map { element in
             guard ids.contains(element.id) else { return element }
             var updated = element
-            updated.frame.x = snapped(
-                min(max(element.frame.x + clampedDX, 0), 1 - element.frame.width),
-                increment: snapIncrement
-            )
-            updated.frame.y = snapped(
-                min(max(element.frame.y + clampedDY, 0), 1 - element.frame.height),
-                increment: snapIncrement
-            )
+            // Snap first, then re-clamp so rounding cannot push a frame past the canvas edge.
+            let snappedX = snapped(element.frame.x + clampedDX, increment: snapIncrement)
+            let snappedY = snapped(element.frame.y + clampedDY, increment: snapIncrement)
+            updated.frame.x = min(max(snappedX, 0), 1 - updated.frame.width)
+            updated.frame.y = min(max(snappedY, 0), 1 - updated.frame.height)
             return updated
         }
     }
