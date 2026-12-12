@@ -56,11 +56,14 @@ final class WidgetStudioElementToolsTests: XCTestCase {
         XCTAssertTrue(app.buttons["editor-ungroup-selection"].exists)
         XCTAssertTrue(app.buttons["editor-align-selection"].exists)
         XCTAssertTrue(app.buttons["editor-distribute-selection"].exists)
+        XCTAssertTrue(app.buttons["editor-send-backward"].exists)
+        XCTAssertTrue(app.buttons["editor-bring-forward"].exists)
         XCTAssertTrue(app.buttons["editor-send-to-back"].exists)
         XCTAssertTrue(app.buttons["editor-bring-to-front"].exists)
 
         let editMenu = app.buttons["editor-edit-selection-menu"]
         XCTAssertTrue(editMenu.exists)
+        XCTAssertTrue(editMenu.isHittable)
     }
 
 }

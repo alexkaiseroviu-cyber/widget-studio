@@ -145,9 +145,9 @@ struct WidgetEditorView: View {
                     Button("Paste", systemImage: "doc.on.clipboard") { pasteCopiedLayers() }
                         .disabled(copiedElements.isEmpty)
                     Button("Duplicate", systemImage: "plus.square.on.square") { duplicateSelectedLayers() }
-                        .disabled(selectedLayerIDs.isEmpty)
+                        .disabled(activeSelectionIDs.isEmpty)
                     Button("Delete", systemImage: "trash", role: .destructive) { deleteSelectedLayers() }
-                        .disabled(selectedLayerIDs.isEmpty)
+                        .disabled(activeSelectionIDs.isEmpty)
                 } label: {
                     Label("Edit", systemImage: "square.and.pencil")
                 }
@@ -239,6 +239,18 @@ struct WidgetEditorView: View {
                         }
                         .disabled(selectedLayerIDs.count < 3)
                         .accessibilityIdentifier("editor-distribute-selection")
+                        Button("Send Backward", systemImage: "square.2.layers.3d.down.backward") {
+                            moveSelectedLayers(direction: -1)
+                        }
+                        .disabled(selectedLayerIDs.isEmpty)
+                        .accessibilityIdentifier("editor-send-backward")
+                        .accessibilityLabel("Send selected layers backward")
+                        Button("Bring Forward", systemImage: "square.2.layers.3d.up.forward") {
+                            moveSelectedLayers(direction: 1)
+                        }
+                        .disabled(selectedLayerIDs.isEmpty)
+                        .accessibilityIdentifier("editor-bring-forward")
+                        .accessibilityLabel("Bring selected layers forward")
                         Button("Send to Back", systemImage: "square.3.layers.3d.down.left") {
                             reorderSelectedLayers(toFront: false)
                         }
@@ -281,7 +293,10 @@ struct WidgetEditorView: View {
             .accessibilityLabel("Layer: \(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
             .accessibilityValue(selectedID == element.id ? "Selected" : "Not selected")
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { WidgetSyntaxFeedback.selection(); selectedID = element.id }
+            .accessibilityAction {
+                WidgetSyntaxFeedback.selection()
+                selectLayer(element.id)
+            }
             .accessibilityAction(named: Text("Move layer forward")) {
                 moveLayer(element.id, direction: 1)
             }
@@ -320,10 +335,18 @@ struct WidgetEditorView: View {
         let element = document.elements[index]
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("INSPECTOR").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                Text("INSPECTOR")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(element.kind.rawValue.uppercased()).font(.caption2.monospaced()).foregroundStyle(WidgetSyntaxTheme.secondaryAccentText)
+                Text(element.kind.rawValue.uppercased())
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(WidgetSyntaxTheme.secondaryAccentText)
+                    .accessibilityLabel("Selected layer type \(element.kind.rawValue)")
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("editor-inspector-header")
             HStack(spacing: 8) {
                 Button("Save Style", systemImage: "plus") {
                     newStyleName = "My Style"
@@ -840,20 +863,20 @@ struct WidgetEditorView: View {
     }
 
     private func synchronizeSelection() {
-        let validIDs = Set(document.elements.map(\.id))
-        selectedLayerIDs.formIntersection(validIDs)
-        if let selectedID, !validIDs.contains(selectedID) {
-            self.selectedID = selectedLayerIDs.first
-        }
-        if selectedID == nil, let firstSelected = selectedLayerIDs.first {
-            selectedID = firstSelected
-        }
-        if selectedLayerIDs.isEmpty, let selectedID {
-            selectedLayerIDs = [selectedID]
-        }
-        if multiSelectionEnabled && selectedLayerIDs.isEmpty {
-            multiSelectionEnabled = false
-        }
+        let synced = EditorDocumentOperations.synchronizedSelection(
+            selectedID: selectedID,
+            selectedLayerIDs: selectedLayerIDs,
+            multiSelectionEnabled: multiSelectionEnabled,
+            in: document.elements
+        )
+        selectedID = synced.selectedID
+        selectedLayerIDs = synced.selectedLayerIDs
+        multiSelectionEnabled = synced.multiSelectionEnabled
+    }
+
+    private func selectCreatedElement(_ id: UUID) {
+        selectedID = id
+        selectedLayerIDs = [id]
     }
 
     private func saveSelectedStyle() {
@@ -881,13 +904,19 @@ struct WidgetEditorView: View {
     private func addText() {
         checkpoint()
         let item = DesignElement(kind: .text, frame: .init(x: 0.12, y: 0.14, width: 0.72, height: 0.22), content: "Your text", style: ElementStyle(foregroundHex: "#FFFFFF", fontSize: 20, fontWeight: "bold"))
-        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        document.elements.append(item)
+        selectCreatedElement(item.id)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addShape() {
         checkpoint()
         let item = DesignElement(kind: .shape, frame: .init(x: 0.18, y: 0.38, width: 0.64, height: 0.3), style: ElementStyle(fill: .linearGradient(stops: [.init(location: 0, hex: "#6C63FF"), .init(location: 1, hex: "#39D6C5")], angleDegrees: 35), foregroundHex: "#6C63FF", cornerRadius: 20))
-        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        document.elements.append(item)
+        selectCreatedElement(item.id)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     @MainActor private func importPhoto(_ item: PhotosPickerItem) async {
@@ -952,7 +981,7 @@ struct WidgetEditorView: View {
                     frame: .init(x: 0.12, y: 0.16, width: 0.76, height: 0.68),
                     content: "", assetID: asset.id, imageContentMode: .fill, imageAlignment: .center)
                 document.elements.append(element)
-                selectedID = element.id
+                selectCreatedElement(element.id)
             }
             commitAndSave()
             WidgetSyntaxFeedback.success()
@@ -976,14 +1005,20 @@ struct WidgetEditorView: View {
     private func addSymbol() {
         checkpoint()
         let item = DesignElement(kind: .symbol, frame: .init(x: 0.38, y: 0.38, width: 0.24, height: 0.24), content: "star.fill", style: ElementStyle(foregroundHex: "#FF6B5E"))
-        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        document.elements.append(item)
+        selectCreatedElement(item.id)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addProgress(kind: ElementKind) {
         checkpoint()
         let item = DesignElement(kind: kind, frame: .init(x: 0.2, y: 0.42, width: 0.6, height: 0.16),
                                  content: "0.65", style: ElementStyle(foregroundHex: "#39D6C5"))
-        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        document.elements.append(item)
+        selectCreatedElement(item.id)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addCountdown() {
@@ -992,7 +1027,10 @@ struct WidgetEditorView: View {
         let item = DesignElement(kind: .countdown, frame: .init(x: 0.12, y: 0.38, width: 0.76, height: 0.22),
                                  content: WidgetElementValue.countdownContent(for: target),
                                  style: ElementStyle(foregroundHex: "#FFFFFF", fontSize: 20, fontWeight: "semibold"))
-        document.elements.append(item); selectedID = item.id; commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        document.elements.append(item)
+        selectCreatedElement(item.id)
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func addSimpleElement(kind: ElementKind) {
@@ -1027,7 +1065,7 @@ struct WidgetEditorView: View {
             )
         )
         document.elements.append(item)
-        selectedID = item.id
+        selectCreatedElement(item.id)
         commitAndSave()
         WidgetSyntaxFeedback.lightImpact()
     }
@@ -1062,7 +1100,7 @@ struct WidgetEditorView: View {
             content: WidgetChartData.encode(type: .line, valuesText: "12, 18, 15, 24, 21, 32"),
             style: ElementStyle(foregroundHex: "#38D9FF"))
         document.elements.append(item)
-        selectedID = item.id
+        selectCreatedElement(item.id)
         commitAndSave()
         WidgetSyntaxFeedback.lightImpact()
     }
@@ -1098,41 +1136,27 @@ struct WidgetEditorView: View {
     }
 
     private func groupSelectedLayers() {
-        var ids = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.map(\.id))
-        guard ids.count >= 2 else { return }
-        let previousGroupIDs = Set(document.elements.filter { ids.contains($0.id) }.compactMap(\.groupID))
-        ids.formUnion(document.elements.filter { element in
-            guard let groupID = element.groupID else { return false }
-            return previousGroupIDs.contains(groupID)
-        }.map(\.id))
+        guard let grouped = EditorDocumentOperations.groupElements(
+            document,
+            selectedIDs: selectedLayerIDs
+        ) else { return }
         checkpoint()
-        for index in document.elements.indices {
-            if let previousGroupID = document.elements[index].groupID,
-               previousGroupIDs.contains(previousGroupID) {
-                document.elements[index].groupID = nil
-            }
-        }
-        document.groups.removeAll { previousGroupIDs.contains($0.id) }
-        let groupID = UUID()
-        for index in document.elements.indices where ids.contains(document.elements[index].id) {
-            document.elements[index].groupID = groupID
-        }
-        let orderedIDs = document.elements.filter { ids.contains($0.id) }.map(\.id)
-        document.groups.append(DesignGroup(id: groupID, name: "Group", elementIDs: orderedIDs))
+        document = grouped
+        selectedLayerIDs = Set(
+            document.elements.filter { $0.groupID == document.groups.last?.id }.map(\.id)
+        )
+        selectedID = selectedLayerIDs.first
         commitAndSave()
         WidgetSyntaxFeedback.success()
     }
 
     private func ungroupSelectedLayers() {
-        let groupIDs = Set(document.elements.filter { selectedLayerIDs.contains($0.id) }.compactMap(\.groupID))
-        guard !groupIDs.isEmpty else { return }
+        guard let ungrouped = EditorDocumentOperations.ungroupElements(
+            document,
+            selectedIDs: selectedLayerIDs
+        ) else { return }
         checkpoint()
-        for index in document.elements.indices {
-            if let groupID = document.elements[index].groupID, groupIDs.contains(groupID) {
-                document.elements[index].groupID = nil
-            }
-        }
-        document.groups.removeAll { groupIDs.contains($0.id) }
+        document = ungrouped
         commitAndSave()
         WidgetSyntaxFeedback.lightImpact()
     }
@@ -1154,12 +1178,23 @@ struct WidgetEditorView: View {
     }
 
     private func reorderSelectedLayers(toFront: Bool) {
-        let ids = selectedLayerIDs
-        guard !ids.isEmpty else { return }
-        let selected = document.elements.filter { ids.contains($0.id) }
-        let unselected = document.elements.filter { !ids.contains($0.id) }
-        let reordered = toFront ? unselected + selected : selected + unselected
-        guard reordered != document.elements else { return }
+        guard let reordered = EditorDocumentOperations.reorderElements(
+            document.elements,
+            selectedIDs: selectedLayerIDs,
+            toFront: toFront
+        ) else { return }
+        checkpoint()
+        document.elements = reordered
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
+    }
+
+    private func moveSelectedLayers(direction: Int) {
+        guard let reordered = EditorDocumentOperations.moveElementsInStack(
+            document.elements,
+            selectedIDs: selectedLayerIDs,
+            direction: direction
+        ) else { return }
         checkpoint()
         document.elements = reordered
         commitAndSave()
@@ -1168,14 +1203,11 @@ struct WidgetEditorView: View {
 
     private func deleteSelectedLayers() {
         let ids = activeSelectionIDs
-        guard !ids.isEmpty else { return }
+        guard let deleted = EditorDocumentOperations.deleteElements(document, selectedIDs: ids) else {
+            return
+        }
         checkpoint()
-        let removedAssetIDs = Set(document.elements.filter { ids.contains($0.id) }.compactMap(\.assetID))
-        document.elements.removeAll { ids.contains($0.id) }
-        let referencedAssetIDs = Set(document.elements.compactMap(\.assetID))
-        document.assets.removeAll { removedAssetIDs.contains($0.id) && !referencedAssetIDs.contains($0.id) }
-        for index in document.groups.indices { document.groups[index].elementIDs.removeAll { ids.contains($0) } }
-        document.groups.removeAll { $0.elementIDs.isEmpty }
+        document = deleted
         selectedLayerIDs.removeAll()
         selectedID = nil
         commitAndSave()
@@ -1183,44 +1215,37 @@ struct WidgetEditorView: View {
     }
 
     private func copySelectedLayers() {
-        copiedElements = document.elements.filter { activeSelectionIDs.contains($0.id) }
+        let ids = EditorDocumentOperations.sanitizeSelection(activeSelectionIDs, in: document.elements)
+        copiedElements = document.elements.filter { ids.contains($0.id) }
         WidgetSyntaxFeedback.selection()
     }
 
     private func pasteCopiedLayers() {
-        guard !copiedElements.isEmpty else { return }
+        guard let pasted = EditorDocumentOperations.pasteElements(
+            document,
+            clipboard: copiedElements
+        ) else { return }
         checkpoint()
-        let validGroupIDs = Set(document.groups.map(\.id))
-        let selectedGroupIDs = Set(copiedElements.compactMap(\.groupID)).intersection(validGroupIDs)
-        var groupIDMap: [UUID: UUID] = [:]
-        for groupID in selectedGroupIDs { groupIDMap[groupID] = UUID() }
-        let copies = copiedElements.map { source -> DesignElement in
-            var copy = source
-            copy.id = UUID()
-            copy.groupID = source.groupID.flatMap { groupIDMap[$0] }
-            copy.frame.x = min(1 - copy.frame.width, max(0, copy.frame.x + 0.04))
-            copy.frame.y = min(1 - copy.frame.height, max(0, copy.frame.y + 0.04))
-            return copy
-        }
-        document.elements.append(contentsOf: copies)
-        for group in document.groups where selectedGroupIDs.contains(group.id) {
-            guard let newGroupID = groupIDMap[group.id] else { continue }
-            let memberIDs = copies.filter { $0.groupID == newGroupID }.map(\.id)
-            if !memberIDs.isEmpty {
-                document.groups.append(DesignGroup(id: newGroupID, name: group.name, elementIDs: memberIDs))
-            }
-        }
-        selectedLayerIDs = Set(copies.map(\.id))
-        multiSelectionEnabled = copies.count > 1
-        selectedID = copies.last?.id
+        document = pasted.document
+        selectedLayerIDs = Set(pasted.pastedIDs)
+        multiSelectionEnabled = pasted.pastedIDs.count > 1
+        selectedID = pasted.pastedIDs.last
         commitAndSave()
         WidgetSyntaxFeedback.success()
     }
 
     private func duplicateSelectedLayers() {
-        guard !activeSelectionIDs.isEmpty else { return }
-        copiedElements = document.elements.filter { activeSelectionIDs.contains($0.id) }
-        pasteCopiedLayers()
+        guard let duplicated = EditorDocumentOperations.duplicateElements(
+            document,
+            selectedIDs: activeSelectionIDs
+        ) else { return }
+        checkpoint()
+        document = duplicated.document
+        selectedLayerIDs = Set(duplicated.pastedIDs)
+        multiSelectionEnabled = duplicated.pastedIDs.count > 1
+        selectedID = duplicated.pastedIDs.last
+        commitAndSave()
+        WidgetSyntaxFeedback.success()
     }
 
     private func toggleVisibility(_ id: UUID) {
@@ -1229,33 +1254,46 @@ struct WidgetEditorView: View {
     }
 
     private func moveLayer(_ id: UUID, direction: Int) {
-        guard let index = document.elements.firstIndex(where: { $0.id == id }) else { return }
-        let destination = index + direction
-        guard document.elements.indices.contains(destination) else { return }
-        checkpoint(); document.elements.swapAt(index, destination); commitAndSave(); WidgetSyntaxFeedback.lightImpact()
+        guard let reordered = EditorDocumentOperations.moveElementsInStack(
+            document.elements,
+            selectedIDs: [id],
+            direction: direction
+        ) else { return }
+        checkpoint()
+        document.elements = reordered
+        commitAndSave()
+        WidgetSyntaxFeedback.lightImpact()
     }
 
     private func duplicate(_ id: UUID) {
-        guard let element = document.elements.first(where: { $0.id == id }) else { return }
-        let ids: Set<UUID>
-        if let groupID = element.groupID {
-            ids = Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
-        } else {
-            ids = [id]
-        }
-        copiedElements = document.elements.filter { ids.contains($0.id) }
-        pasteCopiedLayers()
+        let ids = EditorDocumentOperations.selectionIDs(
+            for: id,
+            in: document.elements,
+            multiSelectionEnabled: false
+        )
+        guard let duplicated = EditorDocumentOperations.duplicateElements(
+            document,
+            selectedIDs: ids
+        ) else { return }
+        checkpoint()
+        document = duplicated.document
+        selectedLayerIDs = Set(duplicated.pastedIDs)
+        multiSelectionEnabled = duplicated.pastedIDs.count > 1
+        selectedID = duplicated.pastedIDs.last
+        commitAndSave()
+        WidgetSyntaxFeedback.success()
     }
 
     private func delete(_ id: UUID) {
+        guard let deleted = EditorDocumentOperations.deleteElements(document, selectedIDs: [id]) else {
+            return
+        }
         checkpoint()
-        let removedAssetIDs = Set(document.elements.filter { $0.id == id }.compactMap(\.assetID))
-        document.elements.removeAll { $0.id == id }
-        let stillReferenced = Set(document.elements.compactMap(\.assetID))
-        document.assets.removeAll { removedAssetIDs.contains($0.id) && !stillReferenced.contains($0.id) }
-        for index in document.groups.indices { document.groups[index].elementIDs.removeAll { $0 == id } }
-        document.groups.removeAll { $0.elementIDs.isEmpty }
-        selectedID = nil; commitAndSave()
+        document = deleted
+        selectedID = nil
+        selectedLayerIDs.remove(id)
+        synchronizeSelection()
+        commitAndSave()
         WidgetSyntaxFeedback.destructive()
     }
 
@@ -1395,10 +1433,20 @@ struct WidgetCanvas: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if isSelected {
-                    Circle().fill(.white).frame(width: 18, height: 18)
-                        .overlay(Circle().stroke(WidgetSyntaxTheme.aqua, lineWidth: 2))
-                        .offset(x: 7, y: 7)
-                        .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
+                    // Keep the visible handle compact while expanding the touch target
+                    // for small-phone thumbs and VoiceOver discoverability.
+                    ZStack {
+                        Circle()
+                            .fill(.clear)
+                            .frame(width: 44, height: 44)
+                        Circle().fill(.white).frame(width: 18, height: 18)
+                            .overlay(Circle().stroke(WidgetSyntaxTheme.aqua, lineWidth: 2))
+                    }
+                    .contentShape(Circle())
+                    .offset(x: 7, y: 7)
+                    .accessibilityLabel("Resize handle")
+                    .accessibilityHint("Drag to change the width and height of the selected layer.")
+                    .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -1422,11 +1470,11 @@ struct WidgetCanvas: View {
     }
 
     private func selectionIDs(for id: UUID) -> Set<UUID> {
-        guard let element = document.elements.first(where: { $0.id == id }),
-              let groupID = element.groupID else {
-            return [id]
-        }
-        return Set(document.elements.filter { $0.groupID == groupID }.map(\.id))
+        EditorDocumentOperations.selectionIDs(
+            for: id,
+            in: document.elements,
+            multiSelectionEnabled: multiSelectionEnabled
+        )
     }
 
     private func adjustFrame(_ id: UUID, dx: Double = 0, dy: Double = 0, dw: Double = 0, dh: Double = 0) {
