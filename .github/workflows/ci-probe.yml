@@ -1,0 +1,35 @@
+name: CI Probe
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-ubuntu:
+    name: Ubuntu probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Prove Actions can start
+        run: |
+          echo "CI probe started successfully on $(uname -a)"
+          test -f Sources/WidgetCore/EditorDocumentOperations.swift
+
+  probe-macos:
+    name: macOS probe
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Prove macOS runners can start
+        run: |
+          echo "macOS probe started successfully on $(uname -a)"
+          swift --version
