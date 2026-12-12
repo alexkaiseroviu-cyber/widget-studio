@@ -1407,6 +1407,13 @@ struct WidgetCanvas: View {
 
     private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
         let isSelected = selectedIDs.contains(element.id) || selectedID == element.id
+        // Prefer an outside resize handle so body move drags stay reachable; flip
+        // inward when flush with the clipped canvas edge so the affordance stays visible.
+        let resizeHandleOutset: CGFloat = 14
+        let resizeHandleOffset = CGSize(
+            width: element.frame.x + element.frame.width >= 0.999 ? -resizeHandleOutset : resizeHandleOutset,
+            height: element.frame.y + element.frame.height >= 0.999 ? -resizeHandleOutset : resizeHandleOutset
+        )
         return elementView(element)
             .frame(width: canvasSize.width * element.frame.width,
                    height: canvasSize.height * element.frame.height)
@@ -1436,15 +1443,12 @@ struct WidgetCanvas: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if isSelected {
-                    // Keep the visible handle compact. Offset the hit target mostly
-                    // outside the layer so move drags on the body stay reachable, and
-                    // rely on the layer's resize accessibility actions for VoiceOver
-                    // because the parent uses a flattened accessibility element.
+                    // Compact visible handle; VoiceOver uses layer resize actions instead.
                     Circle().fill(.white).frame(width: 18, height: 18)
                         .overlay(Circle().stroke(WidgetSyntaxTheme.aqua, lineWidth: 2))
                         .frame(width: 36, height: 36, alignment: .bottomTrailing)
                         .contentShape(Rectangle())
-                        .offset(x: 14, y: 14)
+                        .offset(x: resizeHandleOffset.width, y: resizeHandleOffset.height)
                         .accessibilityHidden(true)
                         .highPriorityGesture(resizeGesture(for: element, canvasSize: canvasSize))
                 }
@@ -1523,14 +1527,14 @@ struct WidgetCanvas: View {
                 }
                 let rawDX = Double(value.translation.width / canvasSize.width)
                 let rawDY = Double(value.translation.height / canvasSize.height)
-                if let moved = EditorDocumentOperations.moveElements(
+                // Zero deltas return nil from moveElements; restore gesture-start frames
+                // so dragging back to the origin does not leave a previous update stuck.
+                document.elements = EditorDocumentOperations.moveElements(
                     bases,
                     selectedIDs: movingIDs,
                     deltaX: rawDX,
                     deltaY: rawDY
-                ) {
-                    document.elements = moved
-                }
+                ) ?? bases
             }
             .onEnded { _ in
                 activeGestureID = nil

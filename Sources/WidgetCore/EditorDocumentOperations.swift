@@ -178,14 +178,21 @@ public enum EditorDocumentOperations {
         // the only remaining source element was deleted before paste).
         let existingAssetIDs = Set(updated.assets.map(\.id))
         let neededAssetIDs = Set(copies.compactMap(\.assetID))
-        let assetsByID = Dictionary(uniqueKeysWithValues: clipboardAssets.map { ($0.id, $0) })
+        // Tolerate duplicate IDs from malformed clipboard/document asset lists.
+        let assetsByID = Dictionary(
+            clipboardAssets.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         for assetID in neededAssetIDs where !existingAssetIDs.contains(assetID) {
             if let asset = assetsByID[assetID] {
                 updated.assets.append(asset)
             }
         }
 
-        let existingGroupNames = Dictionary(uniqueKeysWithValues: document.groups.map { ($0.id, $0.name) })
+        let existingGroupNames = Dictionary(
+            document.groups.map { ($0.id, $0.name) },
+            uniquingKeysWith: { first, _ in first }
+        )
         for (sourceGroupID, newGroupID) in groupIDMap {
             let memberIDs = copies.filter { $0.groupID == newGroupID }.map(\.id)
             guard !memberIDs.isEmpty else { continue }

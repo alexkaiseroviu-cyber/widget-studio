@@ -295,6 +295,41 @@ final class EditorDocumentOperationsTests: XCTestCase {
         XCTAssertTrue(DesignValidator.validate(pasted.document).isEmpty)
     }
 
+    func testPasteToleratesDuplicateClipboardAssetIDs() throws {
+        let assetID = UUID()
+        let asset = AssetReference(
+            id: assetID,
+            fileName: "\(assetID.uuidString.lowercased()).jpg",
+            mimeType: "image/jpeg",
+            byteCount: 64
+        )
+        let duplicate = AssetReference(
+            id: assetID,
+            fileName: "duplicate-\(asset.fileName)",
+            mimeType: "image/jpeg",
+            byteCount: 128
+        )
+        let image = DesignElement(
+            kind: .image,
+            frame: .init(x: 0.1, y: 0.1, width: 0.4, height: 0.4),
+            assetID: assetID
+        )
+        let emptied = WidgetDesignDocument(name: "Doc")
+
+        let pasted = try XCTUnwrap(
+            EditorDocumentOperations.pasteElements(
+                emptied,
+                clipboard: [image],
+                clipboardAssets: [asset, duplicate]
+            )
+        )
+
+        XCTAssertEqual(pasted.document.assets.count, 1)
+        XCTAssertEqual(pasted.document.assets.first?.id, assetID)
+        XCTAssertEqual(pasted.document.assets.first?.fileName, asset.fileName)
+        XCTAssertTrue(DesignValidator.validate(pasted.document).isEmpty)
+    }
+
     // MARK: - Layer order
 
     func testReorderToFrontAndBackPreservesRelativeOrder() {
