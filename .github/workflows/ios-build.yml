@@ -10,9 +10,6 @@ on:
   push:
     branches:
       - main
-      # Temporary: pull_request events currently fail with Actions startup_failure
-      # before any job is created. Keep PR validation alive via branch pushes.
-      - 'cursor/**'
     paths:
       - '**/*.swift'
       - 'Package.swift'
@@ -40,8 +37,7 @@ permissions:
 jobs:
   build:
     name: Lint, unit tests, and iOS build
-    # Prefer the standard arm64 macOS 15 pool. The Intel label has been
-    # failing to start jobs (startup_failure with zero billable minutes).
+    # Use standard arm64 macOS 15 runners (macos-15-intel is a larger paid SKU).
     runs-on: macos-15
     timeout-minutes: 45
     steps:
