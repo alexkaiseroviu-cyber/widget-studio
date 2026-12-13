@@ -65,6 +65,9 @@ struct WidgetStudioApp: App {
                         Self.scheduleBackgroundRefresh()
                     }
                 }
+                .onOpenURL { url in
+                    handleDeepLink(url)
+                }
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
                     store.refreshBatterySnapshot()
                 }
@@ -223,6 +226,18 @@ final class DesignStore {
     }
 
     @discardableResult
+
+    private func handleDeepLink(_ url: URL) {
+        guard url.scheme == "widgetstudio",
+              url.host == "design",
+              let idString = url.pathComponents.dropFirst().first,
+              let designID = UUID(uuidString: idString) else { return }
+        // Future: select the matching document in the library. For Phase 3 the link
+        // simply brings the app to the foreground with the design identifier available.
+        print("Widget deep link received for design \(designID)")
+    }
+
+
     func rename(_ id: UUID, to name: String) -> Bool {
         guard let index = designs.firstIndex(where: { $0.id == id }),
               let renamed = DocumentLibraryOperations.rename(designs[index], to: name) else {

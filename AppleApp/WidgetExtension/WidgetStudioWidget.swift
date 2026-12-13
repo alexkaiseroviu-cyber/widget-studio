@@ -49,6 +49,7 @@ private struct WidgetStudioWidgetView: View {
         Group {
             if let document = entry.document {
                 designView(document)
+                    .widgetURL(deepLinkURL(for: document))
             } else {
                 emptyState
             }
@@ -264,6 +265,10 @@ private struct WidgetStudioWidgetView: View {
     private func gradientEnd(_ degrees: Double) -> UnitPoint {
         let radians = degrees * .pi / 180
         return UnitPoint(x: 0.5 + cos(radians) / 2, y: 0.5 + sin(radians) / 2)
+    }
+
+    private func deepLinkURL(for document: WidgetDesignDocument) -> URL? {
+        URL(string: "widgetstudio://design/\(document.id.uuidString)")
     }
 }
 

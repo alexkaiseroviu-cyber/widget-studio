@@ -12,5 +12,16 @@
     <array>
         <string>fetch</string>
     </array>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>widgetstudio</string>
+            </array>
+            <key>CFBundleURLName</key>
+            <string>com.example.widgetstudio</string>
+        </dict>
+    </array>
 </dict>
 </plist>
