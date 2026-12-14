@@ -1,6 +1,7 @@
 import SwiftUI
 import Charts
 import WidgetKit
+import AppIntents
 import UIKit
 import WidgetCore
 
@@ -8,39 +9,61 @@ private struct WidgetStudioEntry: TimelineEntry {
     let date: Date
     let document: WidgetDesignDocument?
     let batteryLevel: Double?
+    let designID: String?
 }
 
-private struct WidgetStudioProvider: TimelineProvider {
+private struct WidgetDesignEntity: AppEntity, Identifiable {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Widget Design")
+    static let defaultQuery = WidgetDesignQuery()
+    let id: String
+    let name: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+private struct WidgetDesignQuery: EntityQuery {
+    func entities(for identifiers: [WidgetDesignEntity.ID]) async throws -> [WidgetDesignEntity] {
+        loadDesigns().filter { identifiers.contains($0.id) }
+    }
+    func suggestedEntities() async throws -> [WidgetDesignEntity] { loadDesigns() }
+    private func loadDesigns() -> [WidgetDesignEntity] {
+        guard let defaults = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier),
+              let data = defaults.data(forKey: WidgetPublication.designLibraryDefaultsKey),
+              let documents = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return [] }
+        return documents.map { WidgetDesignEntity(id: $0.id.uuidString, name: $0.name) }
+    }
+}
+
+private struct WidgetDesignIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose Widget Design"
+    static let description = IntentDescription("Choose which saved WIDGET SYNTAX design this widget displays.")
+    @Parameter(title: "Design") var design: WidgetDesignEntity?
+}
+
+private struct WidgetStudioProvider: AppIntentTimelineProvider {
+    typealias Entry = WidgetStudioEntry
+    typealias Intent = WidgetDesignIntent
     func placeholder(in context: Context) -> WidgetStudioEntry {
         WidgetStudioEntry(date: .now, document: WidgetDesignDocument(name: "Widget Syntax", elements: [
             DesignElement(kind: .text, frame: .init(x: 0.1, y: 0.12, width: 0.8, height: 0.3), content: "Your widget", style: ElementStyle(fontSize: 22, fontWeight: "bold"))
-        ]), batteryLevel: nil)
+        ]), batteryLevel: nil, designID: nil)
     }
-
-    func getSnapshot(in context: Context, completion: @escaping (WidgetStudioEntry) -> Void) {
-        completion(loadEntry())
+    func snapshot(for configuration: WidgetDesignIntent, in context: Context) async -> WidgetStudioEntry {
+        loadEntry(designID: configuration.design?.id)
     }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<WidgetStudioEntry>) -> Void) {
-        // Date and clock elements are rendered as snapshots. Ask WidgetKit to
-        // refresh periodically so they do not remain frozen indefinitely.
-        // The system controls the actual refresh time and may defer this request.
-        completion(Timeline(
-            entries: [loadEntry()],
-            policy: .after(Date.now.addingTimeInterval(15 * 60))
-        ))
+    func timeline(for configuration: WidgetDesignIntent, in context: Context) async -> Timeline<WidgetStudioEntry> {
+        Timeline(entries: [loadEntry(designID: configuration.design?.id)], policy: .after(Date.now.addingTimeInterval(15 * 60)))
     }
-
-    private func loadEntry() -> WidgetStudioEntry {
+    private func loadEntry(designID: String?) -> WidgetStudioEntry {
         let defaults = UserDefaults(suiteName: WidgetPublication.appGroupIdentifier)
-        let document = defaults?.data(forKey: WidgetPublication.defaultsKey).flatMap {
-            try? WidgetPublication.decodeValidated($0)
-        }
         let batteryLevel = defaults?.object(forKey: WidgetPublication.batteryLevelKey) as? Double
-        return WidgetStudioEntry(date: .now, document: document, batteryLevel: batteryLevel)
+        let savedDesigns: [WidgetDesignDocument] = defaults?.data(forKey: WidgetPublication.designLibraryDefaultsKey)
+            .flatMap { try? JSONDecoder().decode([WidgetDesignDocument].self, from: $0) } ?? []
+        let selected = designID.flatMap { id in savedDesigns.first { $0.id.uuidString == id } }
+        let published = defaults?.data(forKey: WidgetPublication.defaultsKey).flatMap { try? WidgetPublication.decodeValidated($0) }
+        let document = selected.flatMap { (try? WidgetPublication.encodeValidated($0)) == nil ? nil : $0 } ?? published
+        return WidgetStudioEntry(date: .now, document: document, batteryLevel: batteryLevel, designID: document?.id.uuidString)
     }
 }
-
 private struct WidgetStudioWidgetView: View {
     let entry: WidgetStudioEntry
     @Environment(\.widgetFamily) private var family
@@ -268,7 +291,7 @@ private struct WidgetStudioWidgetView: View {
     }
 
     private func deepLinkURL(for document: WidgetDesignDocument) -> URL? {
-        URL(string: "widgetstudio://design/\(document.id.uuidString)")
+        WidgetPublication.deepLinkURL(for: document.id)
     }
 }
 
@@ -291,7 +314,7 @@ struct WidgetStudioWidget: Widget {
     }
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: WidgetStudioProvider()) { entry in
+        AppIntentConfiguration(kind: kind, intent: WidgetDesignIntent.self, provider: WidgetStudioProvider()) { entry in
             WidgetStudioWidgetView(entry: entry)
         }
         .configurationDisplayName("Widget Syntax")
