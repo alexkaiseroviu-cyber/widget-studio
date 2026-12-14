@@ -138,6 +138,9 @@ final class DesignStore {
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode([WidgetDesignDocument].self, from: data) else { return }
         designs = decoded.filter { deletedDesigns[$0.id.uuidString] == nil }
+        if let sharedDefaults, let sharedData = try? JSONEncoder().encode(designs) {
+            sharedDefaults.set(sharedData, forKey: WidgetPublication.designLibraryDefaultsKey)
+        }
         performLocalAssetCleanup()
     }
 

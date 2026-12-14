@@ -5,7 +5,7 @@ public enum WidgetPublication {
     public static let appGroupIdentifier = "group.com.example.widgetstudio"
     public static let defaultsKey = "widgetstudio.published-design.v1"
     public static let designLibraryDefaultsKey = "widgetstudio.design-library.v1"
-    public static let deepLinkScheme = "widgetsyntax"
+    public static let deepLinkScheme = "widgetstudio"
 
     public static func deepLinkURL(for designID: UUID) -> URL? {
         var components = URLComponents()
