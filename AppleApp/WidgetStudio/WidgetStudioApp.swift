@@ -66,7 +66,7 @@ struct WidgetStudioApp: App {
                     }
                 }
                 .onOpenURL { url in
-                    handleDeepLink(url)
+                    store.handleDeepLink(url)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in
                     store.refreshBatterySnapshot()
@@ -82,6 +82,7 @@ struct WidgetStudioApp: App {
 @Observable
 final class DesignStore {
     var designs: [WidgetDesignDocument] = []
+    private(set) var pendingDeepLinkID: UUID?
     private let key = "widgetstudio.designs.v1"
     private let deletionKey = "widgetstudio.deleted-designs.v1"
     private var deletedDesigns: [String: Date] = [:]
@@ -157,6 +158,9 @@ final class DesignStore {
     func save() {
         guard let data = try? JSONEncoder().encode(designs) else { return }
         UserDefaults.standard.set(data, forKey: key)
+        if let sharedDefaults, let sharedData = try? JSONEncoder().encode(designs) {
+            sharedDefaults.set(sharedData, forKey: WidgetPublication.designLibraryDefaultsKey)
+        }
         performLocalAssetCleanup()
     }
 
@@ -225,18 +229,15 @@ final class DesignStore {
         publicationMessage = "Latest design published to WidgetKit."
     }
 
-    @discardableResult
-
-    private func handleDeepLink(_ url: URL) {
-        guard url.scheme == "widgetstudio",
-              url.host == "design",
-              let idString = url.pathComponents.dropFirst().first,
-              let designID = UUID(uuidString: idString) else { return }
-        // Future: select the matching document in the library. For Phase 3 the link
-        // simply brings the app to the foreground with the design identifier available.
-        print("Widget deep link received for design \(designID)")
+    func handleDeepLink(_ url: URL) {
+        guard let designID = WidgetPublication.designID(from: url),
+              designs.contains(where: { $0.id == designID }) else { return }
+        pendingDeepLinkID = designID
     }
 
+    func clearPendingDeepLink() {
+        pendingDeepLinkID = nil
+    }
 
     func rename(_ id: UUID, to name: String) -> Bool {
         guard let index = designs.firstIndex(where: { $0.id == id }),
@@ -535,6 +536,7 @@ struct DesignSyncConflictRecord: Codable, Identifiable {
 
 struct DesignLibraryView: View {
     @Environment(DesignStore.self) private var store
+    @State private var navigationPath = NavigationPath()
     @State private var showingNewDesign = false
     @State private var showingTemplates = false
     @State private var showingAccount = false
@@ -547,7 +549,7 @@ struct DesignLibraryView: View {
     @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigationPath) {
             libraryContent
                 .navigationTitle("")
                 .toolbar {
@@ -589,6 +591,11 @@ struct DesignLibraryView: View {
                         hapticsEnabled: $hapticsEnabled
                     )
                 }
+        }
+        .onChange(of: store.pendingDeepLinkID) { _, designID in
+            guard let designID else { return }
+            navigationPath.append(designID)
+            store.clearPendingDeepLink()
         }
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbarBackground(WidgetSyntaxTheme.canvas, for: .navigationBar)
