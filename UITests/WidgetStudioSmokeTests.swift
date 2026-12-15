@@ -2,6 +2,53 @@ import XCTest
 
 final class WidgetStudioSmokeTests: XCTestCase {
     @MainActor
+    func testFeedbackPreferencesExposeIndependentSoundAndHapticControls() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let preferences = app.buttons["Feedback preferences"]
+        XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+        preferences.tap()
+
+        let sound = app.switches["feedback-sound-toggle"]
+        let haptics = app.switches["feedback-haptics-toggle"]
+        XCTAssertTrue(sound.waitForExistence(timeout: 3))
+        XCTAssertTrue(haptics.waitForExistence(timeout: 3))
+
+        let originalSound = sound.value as? String
+        let originalHaptics = haptics.value as? String
+        XCTAssertNotNil(originalSound, "The sound preference should expose its switch value.")
+        XCTAssertNotNil(originalHaptics, "The haptic preference should expose its switch value.")
+
+        // Tap the native switch control at the trailing edge of each Toggle row.
+        // XCUI's default center tap lands on the label in a Form row on this
+        // simulator, which does not activate the switch control itself.
+        let tapSwitch = { (element: XCUIElement) in
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+
+        tapSwitch(sound)
+        XCTAssertNotEqual(sound.value as? String, originalSound, "Changing sound should update its own setting.")
+        XCTAssertEqual(haptics.value as? String, originalHaptics, "Changing sound must not change haptics.")
+
+        tapSwitch(haptics)
+        XCTAssertNotEqual(haptics.value as? String, originalHaptics, "Changing haptics should update its own setting.")
+
+        // Restore the original settings so this test is repeatable on shared CI simulators.
+        tapSwitch(haptics)
+        tapSwitch(sound)
+        XCTAssertEqual(sound.value as? String, originalSound)
+        XCTAssertEqual(haptics.value as? String, originalHaptics)
+
+        app.buttons["Done"].tap()
+        preferences.tap()
+        XCTAssertEqual(app.switches["feedback-sound-toggle"].value as? String, originalSound,
+                       "Sound preference should persist after closing and reopening the sheet.")
+        XCTAssertEqual(app.switches["feedback-haptics-toggle"].value as? String, originalHaptics,
+                       "Haptic preference should persist after closing and reopening the sheet.")
+    }
+
+    @MainActor
     func testCreateBlankWidgetAndOpenEditor() {
         let app = XCUIApplication()
         app.launch()
@@ -24,7 +71,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].exists, "The editor should expose Undo.")
         XCTAssertTrue(app.buttons["Redo"].exists, "The editor should expose Redo.")
         XCTAssertTrue(app.buttons["Layers"].exists, "The editor should expose the Layers control.")
-        XCTAssertTrue(app.buttons["Text"].exists, "The editor should expose the Text tool.")
+        XCTAssertTrue(app.buttons["editor-toolbar-add-text"].exists, "The editor should expose the Text tool.")
 
         let editorScrollView = app.scrollViews["editor-content-scroll"]
         XCTAssertTrue(editorScrollView.waitForExistence(timeout: 5), "The editor content should remain vertically scrollable.")
@@ -52,6 +99,17 @@ final class WidgetStudioSmokeTests: XCTestCase {
 
         gradientBackground.tap()
         XCTAssertTrue(app.buttons["background-fill-gradient"].isSelected, "Selecting Gradient should update the background mode.")
+
+        let radialBackground = app.buttons["background-fill-radial"]
+        XCTAssertTrue(radialBackground.exists, "The Radial background option should exist.")
+        radialBackground.tap()
+        XCTAssertTrue(app.buttons["background-fill-radial"].isSelected, "Selecting Radial should update the background mode.")
+
+        let gridToggle = app.buttons["editor-toggle-grid"]
+        XCTAssertTrue(gridToggle.waitForExistence(timeout: 5), "Canvas grid toggle should be available.")
+        let beforeLabel = gridToggle.label
+        gridToggle.tap()
+        XCTAssertEqual(gridToggle.label, beforeLabel == "Show grid" ? "Hide grid" : "Show grid", "Toggling the canvas grid should flip its accessibility label.")
         attachScreenshot(of: app, named: "03-widget-editor-background-controls")
     }
 
@@ -81,6 +139,75 @@ final class WidgetStudioSmokeTests: XCTestCase {
             app.buttons["Layer: Your text"].waitForExistence(timeout: 5),
             "The quick-start action should create and select the first text layer."
         )
+    }
+
+    @MainActor
+    func testPhase2InspectorExposesLayerAndTypographyControls() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let addText = app.buttons["editor-toolbar-add-text"]
+        XCTAssertTrue(addText.waitForExistence(timeout: 10))
+        addText.tap()
+
+        let textLayer = app.buttons["Layer: Your text"]
+        XCTAssertTrue(textLayer.waitForExistence(timeout: 5))
+        textLayer.tap()
+
+        XCTAssertTrue(app.textFields["editor-layer-name"].waitForExistence(timeout: 5), "Layer naming should be available.")
+        XCTAssertTrue(app.descendants(matching: .any)["editor-font-size-control"].waitForExistence(timeout: 5)
+                      || app.staticTexts["Font size"].exists,
+                      "Typography controls should be available.")
+        XCTAssertTrue(app.buttons["editor-family-visibility"].exists, "Family visibility controls should be available.")
+        XCTAssertTrue(app.buttons["editor-toggle-grid"].exists, "Grid overlay control should remain available.")
+        attachScreenshot(of: app, named: "06-phase2-inspector-controls")
+    }
+
+    @MainActor
+    func testDevicePreviewStudioOpensAndSwitchesEnvironments() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let previewButton = app.buttons["editor-device-preview"]
+        XCTAssertTrue(previewButton.waitForExistence(timeout: 10))
+        previewButton.tap()
+
+        XCTAssertTrue(app.navigationBars["Device Preview"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls["device-preview-device"].exists)
+        XCTAssertTrue(app.segmentedControls["device-preview-environment"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "device-preview-widget").firstMatch.exists)
+        attachScreenshot(of: app, named: "05-device-preview-studio")
+
+        app.buttons["Lock Screen"].tap()
+        XCTAssertTrue(app.staticTexts["9:41"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["StandBy"].tap()
+        XCTAssertTrue(app.buttons["device-preview-close"].exists)
+        app.buttons["device-preview-close"].tap()
+        XCTAssertTrue(app.buttons["editor-device-preview"].waitForExistence(timeout: 5))
     }
 
     @MainActor
