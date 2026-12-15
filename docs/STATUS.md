@@ -1,5 +1,9 @@
 # WIDGET SYNTAX — development status
 
+Last updated: 2026-12-13 (Phase 3 native WidgetKit engine enhancements)
+
+# WIDGET SYNTAX — development status
+
 Last updated: 2026-12-08 (CI run #331 verified; broader audit remains open)
 
 ## Current implementation snapshot
