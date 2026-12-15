@@ -57,7 +57,17 @@ struct WidgetEditorView: View {
                     .frame(width: viewport.size.width)
                 ScrollView(.vertical) {
                     VStack(spacing: 12) {
-                        WidgetCanvas(document: $document, selectedID: $selectedID, selectedIDs: $selectedLayerIDs, multiSelectionEnabled: multiSelectionEnabled, cornerRadius: canvasCornerRadius, onGestureBegin: checkpoint)
+                        WidgetCanvas(
+                            document: $document,
+                            selectedID: $selectedID,
+                            selectedIDs: $selectedLayerIDs,
+                            multiSelectionEnabled: multiSelectionEnabled,
+                            cornerRadius: canvasCornerRadius,
+                            onGestureBegin: checkpoint,
+                            onAddText: addText,
+                            onAddShape: addShape,
+                            onAddSymbol: addSymbol
+                        )
                             .aspectRatio(canvasAspect, contentMode: .fit)
                             .frame(maxWidth: 520)
                             .padding(.horizontal)
@@ -133,6 +143,7 @@ struct WidgetEditorView: View {
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { addText() } label: { Label("Text", systemImage: "textformat") }
+                    .accessibilityIdentifier("editor-toolbar-add-text")
                 Button { addShape() } label: { Label("Shape", systemImage: "square") }
                 Button { addSymbol() } label: { Label("Symbol", systemImage: "star") }
                 Button { addProgress(kind: .progress) } label: { Label("Progress", systemImage: "chart.bar") }
@@ -1912,6 +1923,11 @@ struct WidgetCanvas: View {
     let multiSelectionEnabled: Bool
     let cornerRadius: CGFloat
     let onGestureBegin: () -> Void
+    // Empty-canvas quick-start actions. Optional so non-editing surfaces
+    // (device preview) can omit them and show no quick-start card.
+    var onAddText: (() -> Void)?
+    var onAddShape: (() -> Void)?
+    var onAddSymbol: (() -> Void)?
     @State private var activeGestureID: UUID?
     @State private var gestureStartFrames: [UUID: NormalizedRect] = [:]
     @State private var gestureStartRotations: [UUID: Double] = [:]
@@ -1969,7 +1985,68 @@ struct WidgetCanvas: View {
                 canvasChrome
                     .padding(8)
             }
+            .overlay {
+                if document.elements.isEmpty,
+                   let onAddText, let onAddShape, let onAddSymbol {
+                    emptyCanvasQuickStart(
+                        onAddText: onAddText,
+                        onAddShape: onAddShape,
+                        onAddSymbol: onAddSymbol
+                    )
+                }
+            }
         }
+    }
+
+    private func emptyCanvasQuickStart(
+        onAddText: @escaping () -> Void,
+        onAddShape: @escaping () -> Void,
+        onAddSymbol: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "square.and.pencil")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(.white.opacity(0.9))
+            VStack(spacing: 4) {
+                Text("Start building your widget")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text("Add your first element to the canvas.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            HStack(spacing: 8) {
+                quickStartButton("Text", systemImage: "textformat", identifier: "empty-canvas-add-text", action: onAddText)
+                quickStartButton("Shape", systemImage: "square", identifier: "empty-canvas-add-shape", action: onAddShape)
+                quickStartButton("Symbol", systemImage: "star", identifier: "empty-canvas-add-symbol", action: onAddSymbol)
+            }
+        }
+        .padding(16)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(.white.opacity(0.18), lineWidth: 1)
+        }
+        .padding(20)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func quickStartButton(
+        _ title: String,
+        systemImage: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(WidgetSyntaxTheme.primaryAccentText, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
     private var canvasChrome: some View {
