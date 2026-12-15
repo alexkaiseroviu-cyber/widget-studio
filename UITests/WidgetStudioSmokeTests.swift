@@ -71,7 +71,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].exists, "The editor should expose Undo.")
         XCTAssertTrue(app.buttons["Redo"].exists, "The editor should expose Redo.")
         XCTAssertTrue(app.buttons["Layers"].exists, "The editor should expose the Layers control.")
-        XCTAssertTrue(app.buttons["Text"].exists, "The editor should expose the Text tool.")
+        XCTAssertTrue(app.buttons["editor-toolbar-add-text"].exists, "The editor should expose the Text tool.")
 
         let editorScrollView = app.scrollViews["editor-content-scroll"]
         XCTAssertTrue(editorScrollView.waitForExistence(timeout: 5), "The editor content should remain vertically scrollable.")
@@ -114,6 +114,34 @@ final class WidgetStudioSmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyCanvasQuickStartAddsTextLayer() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let createWidget = app.buttons["Create blank widget"]
+        XCTAssertTrue(createWidget.waitForExistence(timeout: 10))
+        createWidget.tap()
+
+        let create = app.buttons["Create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        create.tap()
+
+        let design = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Widget")).firstMatch
+        XCTAssertTrue(design.waitForExistence(timeout: 10))
+        design.tap()
+
+        let quickStartText = app.buttons["empty-canvas-add-text"]
+        XCTAssertTrue(quickStartText.waitForExistence(timeout: 10), "An empty canvas should offer a direct Text quick-start action.")
+        XCTAssertTrue(quickStartText.isHittable, "The empty-canvas quick-start action should be visible and interactive.")
+        quickStartText.tap()
+
+        XCTAssertTrue(
+            app.buttons["Layer: Your text"].waitForExistence(timeout: 5),
+            "The quick-start action should create and select the first text layer."
+        )
+    }
+
+    @MainActor
     func testPhase2InspectorExposesLayerAndTypographyControls() {
         let app = XCUIApplication()
         app.launch()
@@ -130,7 +158,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(design.waitForExistence(timeout: 10))
         design.tap()
 
-        let addText = app.buttons["Text"]
+        let addText = app.buttons["editor-toolbar-add-text"]
         XCTAssertTrue(addText.waitForExistence(timeout: 10))
         addText.tap()
 
@@ -199,7 +227,7 @@ final class WidgetStudioSmokeTests: XCTestCase {
         XCTAssertTrue(design.waitForExistence(timeout: 10))
         design.tap()
 
-        let addText = app.buttons["Text"]
+        let addText = app.buttons["editor-toolbar-add-text"]
         XCTAssertTrue(addText.waitForExistence(timeout: 10))
         addText.tap()
 
