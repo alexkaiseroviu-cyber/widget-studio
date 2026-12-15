@@ -1,0 +1,19 @@
+# Restored stub for an orphaned workflow registry entry that pointed at a
+# deleted path. Required SwiftLint and package tests live in ios-build.yml.
+name: Widget Studio Swift Quality
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  noop:
+    name: Orphan workflow stub
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain stub
+        run: |
+          echo "This workflow file exists only to clear a stale Actions registry entry."
+          echo "Use the Lint/unit-test job in ios-build.yml for Swift quality gates."

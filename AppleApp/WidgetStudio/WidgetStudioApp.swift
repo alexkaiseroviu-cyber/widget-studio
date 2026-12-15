@@ -193,6 +193,7 @@ final class DesignStore {
 
     func insert(_ document: WidgetDesignDocument) {
         designs.insert(document, at: 0)
+        WidgetSyntaxFeedback.success()
         save()
         publish(document)
         scheduleAutomaticSync()
@@ -221,6 +222,34 @@ final class DesignStore {
         publicationMessage = "Latest design published to WidgetKit."
     }
 
+    @discardableResult
+    func rename(_ id: UUID, to name: String) -> Bool {
+        guard let index = designs.firstIndex(where: { $0.id == id }),
+              let renamed = DocumentLibraryOperations.rename(designs[index], to: name) else {
+            return false
+        }
+        designs[index] = renamed
+        save()
+        publish(renamed)
+        scheduleAutomaticSync()
+        return true
+    }
+
+    func duplicateDesign(_ id: UUID) {
+        guard let original = designs.first(where: { $0.id == id }) else { return }
+        do {
+            let copy = try DocumentLibraryOperations.duplicate(original, assetStore: assetStore)
+            designs.insert(copy, at: 0)
+            save()
+            publish(copy)
+            scheduleAutomaticSync()
+            WidgetSyntaxFeedback.success()
+        } catch {
+            publicationMessage = "Could not duplicate design assets: \(error.localizedDescription)"
+            WidgetSyntaxFeedback.warning()
+        }
+    }
+
     func delete(_ offsets: IndexSet) {
         let deleted = offsets.compactMap { designs.indices.contains($0) ? designs[$0] : nil }
         let deletionTime = Date()
@@ -229,6 +258,7 @@ final class DesignStore {
         }
         saveDeletions()
         designs.remove(atOffsets: offsets)
+        WidgetSyntaxFeedback.destructive()
         save()
         if let latest = designs.first {
             publish(latest)
@@ -320,7 +350,8 @@ final class DesignStore {
                         continue
                     }
                 }
-                if let assetStore {
+                if !local.assets.isEmpty {
+                    guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                     for asset in local.assets {
                         try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
                     }
@@ -334,15 +365,13 @@ final class DesignStore {
             var merged = Dictionary(uniqueKeysWithValues: designs
                 .filter { deletedDesigns[$0.id.uuidString] == nil }
                 .map { ($0.id, $0) })
-            if let assetStore {
-                for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil && !conflictedIDs.contains(remote.id) {
+            for remote in remoteAfterSync where deletedDesigns[remote.id.uuidString] == nil && !conflictedIDs.contains(remote.id) && !remote.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
+                for asset in remote.assets {
                     try Task.checkCancellation()
-                    for asset in remote.assets {
-                        try Task.checkCancellation()
-                        if (try? assetStore.data(for: asset)) == nil {
-                            let bytes = try await cloud.downloadAsset(asset)
-                            _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
-                        }
+                    if (try? assetStore.data(for: asset)) == nil {
+                        let bytes = try await cloud.downloadAsset(asset)
+                        _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
                     }
                 }
             }
@@ -413,7 +442,8 @@ final class DesignStore {
     func keepLocalVersion(for id: UUID) async {
         guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
         do {
-            if let assetStore {
+            if !conflict.local.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                 for asset in conflict.local.assets {
                     try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
                 }
@@ -431,7 +461,8 @@ final class DesignStore {
     func keepCloudVersion(for id: UUID) async {
         guard let conflict = syncConflicts.first(where: { $0.designID == id }) else { return }
         do {
-            if let assetStore {
+            if !conflict.remote.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                 for asset in conflict.remote.assets where (try? assetStore.data(for: asset)) == nil {
                     let bytes = try await cloud.downloadAsset(asset)
                     _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
@@ -453,9 +484,17 @@ final class DesignStore {
             copy.id = UUID()
             copy.name = "\(conflict.local.name) (Conflict copy)"
             copy.updatedAt = .now
-            if let assetStore {
+            if !copy.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
                 for asset in copy.assets {
                     try await cloud.uploadAsset(asset, data: assetStore.data(for: asset))
+                }
+            }
+            if !conflict.remote.assets.isEmpty {
+                guard let assetStore else { throw CloudDesignRepositoryError.assetStoreUnavailable }
+                for asset in conflict.remote.assets where (try? assetStore.data(for: asset)) == nil {
+                    let bytes = try await cloud.downloadAsset(asset)
+                    _ = try assetStore.importData(bytes, mimeType: asset.mimeType, id: asset.id)
                 }
             }
             try await cloud.save(copy)
@@ -484,6 +523,11 @@ struct DesignLibraryView: View {
     @State private var showingNewDesign = false
     @State private var showingTemplates = false
     @State private var showingAccount = false
+    @State private var showingFeedbackPreferences = false
+    @State private var showingRenamePrompt = false
+    @State private var renameTarget: WidgetDesignDocument?
+    @State private var renameDraft = ""
+    @State private var renameErrorMessage: String?
     @AppStorage("widgetsyntax.feedback.sounds") private var soundEffectsEnabled = true
     @AppStorage("widgetsyntax.feedback.haptics") private var hapticsEnabled = true
 
@@ -495,6 +539,25 @@ struct DesignLibraryView: View {
                     ToolbarItem(placement: .principal) { WidgetSyntaxWordmark() }
                     libraryToolbar
                 }
+                .alert("Rename design", isPresented: $showingRenamePrompt) {
+                    TextField("Name", text: $renameDraft)
+                    Button("Cancel", role: .cancel) {
+                        renameTarget = nil
+                        renameErrorMessage = nil
+                    }
+                    Button("Save") {
+                        guard let target = renameTarget else { return }
+                        if store.rename(target.id, to: renameDraft) {
+                            renameTarget = nil
+                            renameErrorMessage = nil
+                        } else {
+                            renameErrorMessage = "Enter a non-empty name that differs from the current one."
+                            showingRenamePrompt = true
+                        }
+                    }
+                } message: {
+                    Text(renameErrorMessage ?? "Choose a clear name for this widget design.")
+                }
                 .navigationDestination(for: UUID.self) { id in
                     destination(for: id)
                 }
@@ -505,9 +568,18 @@ struct DesignLibraryView: View {
                     TemplatePickerSheet { template in store.insert(template.makeDesign()) }
                 }
                 .sheet(isPresented: $showingAccount) { CloudAccountSheet() }
+                .sheet(isPresented: $showingFeedbackPreferences) {
+                    FeedbackPreferencesSheet(
+                        soundEffectsEnabled: $soundEffectsEnabled,
+                        hapticsEnabled: $hapticsEnabled
+                    )
+                }
         }
-        .tint(WidgetSyntaxTheme.primaryAccentText)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbarBackground(WidgetSyntaxTheme.canvas, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .tint(WidgetSyntaxTheme.primaryAccentText)
+        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder
@@ -530,7 +602,7 @@ struct DesignLibraryView: View {
                     Label(publicationMessage,
                           systemImage: publicationMessage.hasPrefix("Latest design") ? "checkmark.circle" : "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(publicationMessage.hasPrefix("Latest design") ? .green : .orange)
+                        .foregroundStyle(publicationMessage.hasPrefix("Latest design") ? WidgetSyntaxTheme.positive : WidgetSyntaxTheme.negative)
                 }
             }
             if store.isCloudSyncing || store.cloudMessage != nil {
@@ -540,7 +612,7 @@ struct DesignLibraryView: View {
                             ProgressView()
                         } else {
                             Image(systemName: store.cloudMessage?.hasPrefix("Synced ") == true ? "checkmark.icloud" : "exclamationmark.icloud")
-                                .foregroundStyle(store.cloudMessage?.hasPrefix("Synced ") == true ? .green : .orange)
+                                .foregroundStyle(store.cloudMessage?.hasPrefix("Synced ") == true ? WidgetSyntaxTheme.positive : WidgetSyntaxTheme.negative)
                         }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(store.isCloudSyncing ? "Syncing designs…" : (store.cloudMessage ?? "Cloud sync"))
@@ -585,6 +657,24 @@ struct DesignLibraryView: View {
                 NavigationLink(value: design.id) {
                     designRow(design)
                 }
+                .contextMenu {
+                    Button("Rename", systemImage: "pencil") {
+                        renameTarget = design
+                        renameDraft = design.name
+                        showingRenamePrompt = true
+                    }
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        store.duplicateDesign(design.id)
+                    }
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        if let index = store.designs.firstIndex(where: { $0.id == design.id }) {
+                            store.delete(IndexSet(integer: index))
+                        }
+                    }
+                }
+                .accessibilityAction(named: Text("Duplicate design")) {
+                    store.duplicateDesign(design.id)
+                }
             }
             .onDelete(perform: store.delete)
             }
@@ -599,32 +689,43 @@ struct DesignLibraryView: View {
             RoundedRectangle(cornerRadius: 12)
                 .fill(WidgetSyntaxTheme.elevatedSurface)
                 .frame(width: 54, height: 54)
-                .overlay(Image(systemName: "square.grid.2x2.fill").foregroundStyle(WidgetSyntaxTheme.primaryAccentText))
+                .overlay(
+                    FillStyleRendering.documentBackground(
+                        design,
+                        image: FillStyleRendering.loadBackgroundImage(for: design)
+                    )
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .padding(6)
+                )
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(WidgetSyntaxTheme.border, lineWidth: 1))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(design.name).font(.headline)
-                Text(design.family.rawValue).font(.caption).foregroundStyle(.secondary)
+                Text("\(design.family.displayName) · \(design.elements.count) layers")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(design.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(design.name), \(design.family.displayName), \(design.elements.count) layers, updated \(design.updatedAt.formatted())")
     }
 
     @ToolbarContentBuilder
     private var libraryToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { showingTemplates = true } label: { Image(systemName: "square.grid.3x3") }
+            Button { showingTemplates = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "square.grid.3x3") }
                 .accessibilityLabel("Browse templates")
-            Button { showingAccount = true } label: { Image(systemName: "person.crop.circle") }
+            Button { showingAccount = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "person.crop.circle") }
                 .accessibilityLabel("Account and cloud sync")
-            Button { showingNewDesign = true } label: { Image(systemName: "plus") }
+            Button { showingNewDesign = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Create blank widget")
-            Menu {
-                Toggle("System sound effects", isOn: $soundEffectsEnabled)
-                Toggle("Haptic feedback", isOn: $hapticsEnabled)
-            } label: {
-                Image(systemName: "waveform")
-            }
-            .accessibilityLabel("Feedback preferences")
-            .accessibilityHint("Controls editor sound effects and haptic feedback")
+            Button { showingFeedbackPreferences = true; WidgetSyntaxFeedback.lightImpact() } label: { Image(systemName: "waveform") }
+                .accessibilityLabel("Feedback preferences")
+                .accessibilityIdentifier("feedback-preferences-menu")
+                .accessibilityHint("Controls editor sound effects and haptic feedback")
         }
     }
 
@@ -635,6 +736,33 @@ struct DesignLibraryView: View {
                 .onAppear { store.setEditorActive(true) }
                 .onDisappear { store.setEditorActive(false) }
         }
+    }
+}
+
+struct FeedbackPreferencesSheet: View {
+    @Binding var soundEffectsEnabled: Bool
+    @Binding var hapticsEnabled: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Editor feedback") {
+                    Toggle("System sound effects", isOn: $soundEffectsEnabled)
+                        .accessibilityIdentifier("feedback-sound-toggle")
+                    Toggle("Haptic feedback", isOn: $hapticsEnabled)
+                        .accessibilityIdentifier("feedback-haptics-toggle")
+                }
+            }
+            .navigationTitle("Feedback Preferences")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
 
@@ -759,13 +887,13 @@ struct TemplatePickerSheet: View {
                 } label: {
                     HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(hex: "#24263B"))
+                            .fill(WidgetSyntaxTheme.elevatedSurface)
                             .frame(width: 58, height: 58)
-                            .overlay(Image(systemName: icon(for: template.family)).foregroundStyle(.cyan))
+                            .overlay(Image(systemName: icon(for: template.family)).foregroundStyle(WidgetSyntaxTheme.silver))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(template.title).font(.headline).foregroundStyle(.primary)
                             Text(template.subtitle).font(.caption).foregroundStyle(.secondary)
-                            Text(template.family.rawValue).font(.caption2).foregroundStyle(.cyan)
+                            Text(template.family.rawValue).font(.caption2).foregroundStyle(WidgetSyntaxTheme.silver)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)

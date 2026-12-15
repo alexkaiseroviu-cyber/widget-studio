@@ -27,32 +27,34 @@ enum WidgetSyntaxFeedback {
     }
 
     static func lightImpact() {
-        guard hapticsEnabled else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if hapticsEnabled {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        playCue(frequency: 740, volume: 0.10)
     }
 
     static func success() {
         if hapticsEnabled {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
-        playCue(frequency: 880)
+        playCue(frequency: 880, volume: 0.18)
     }
 
     static func warning() {
         if hapticsEnabled {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
         }
-        playCue(frequency: 660)
+        playCue(frequency: 660, volume: 0.18)
     }
 
     static func destructive() {
         if hapticsEnabled {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
         }
-        playCue(frequency: 440)
+        playCue(frequency: 440, volume: 0.18)
     }
 
-    private static func playCue(frequency: Double) {
+    private static func playCue(frequency: Double, volume: Float) {
         guard soundsEnabled else { return }
 
         do {
@@ -61,7 +63,7 @@ enum WidgetSyntaxFeedback {
             try session.setActive(true)
 
             let player = try AVAudioPlayer(data: makeWaveform(frequency: frequency))
-            player.volume = 0.18
+            player.volume = volume
             player.prepareToPlay()
             audioPlayer = player
             player.play()
