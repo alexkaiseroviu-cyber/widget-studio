@@ -37,8 +37,9 @@ permissions:
 jobs:
   build:
     name: Lint, unit tests, and iOS build
-    # Use standard arm64 macOS 15 runners (macos-15-intel is a larger paid SKU).
-    runs-on: macos-15
+    # Intel macOS 15 hosted runners. The macos-15 arm64 queue cannot assign runners
+    # (startup failures since run #383, Dec 12); macos-15-intel is the label proven working.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -120,7 +121,7 @@ jobs:
 
   ui-tests:
     name: iPhone simulator UI smoke test
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -205,7 +206,7 @@ jobs:
 
   codeql:
     name: CodeQL security analysis
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - name: Check out source
