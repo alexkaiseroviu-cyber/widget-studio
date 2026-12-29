@@ -42,7 +42,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache SwiftPM dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install SwiftLint
         run: |
           if ! command -v swiftlint >/dev/null 2>&1; then
@@ -112,11 +123,12 @@ jobs:
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
       - name: Upload resolved Swift dependency graph
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: WidgetStudio-Resolved-Swift-Dependencies
           path: dependency-lock/Package.resolved
           if-no-files-found: error
+          retention-days: 7
 
   ui-tests:
     name: iPhone simulator UI smoke test
@@ -124,7 +136,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache SwiftPM dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -178,7 +201,7 @@ jobs:
             -maximum-test-execution-time-allowance 240 \
             CODE_SIGNING_ALLOWED=NO
       - name: Capture simulator and test diagnostics
-        if: always()
+        if: failure() || cancelled()
         run: |
           mkdir -p simulator-diagnostics
           xcrun simctl list devices > simulator-diagnostics/devices-after-test.txt 2>&1 || true
@@ -193,8 +216,8 @@ jobs:
             echo "No readable UI test result bundle was produced; simulator diagnostics will be uploaded instead."
           fi
       - name: Upload simulator diagnostics and demo evidence
-        if: always()
-        uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: WidgetStudio-Simulator-Diagnostics
           path: |
@@ -202,6 +225,7 @@ jobs:
             DemoScreenshots/**
             WidgetStudioUITests.xcresult
           if-no-files-found: warn
+          retention-days: 14
 
   codeql:
     name: CodeQL security analysis
@@ -209,7 +233,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache SwiftPM dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -226,7 +261,7 @@ jobs:
             exit 1
           fi
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
@@ -239,7 +274,7 @@ jobs:
           xcodebuild -project WidgetStudio.xcodeproj -scheme WidgetStudio -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
       - name: Perform CodeQL analysis
         id: analyze
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:swift
       - name: Enforce high and critical security threshold
