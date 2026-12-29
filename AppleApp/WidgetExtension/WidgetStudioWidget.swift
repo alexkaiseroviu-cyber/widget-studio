@@ -109,7 +109,7 @@ private struct WidgetStudioWidgetView: View {
         .padding()
     }
 
-    private func designView(_ document: WidgetDesignDocument) -> some View {
+    @ViewBuilder private func designView(_ document: WidgetDesignDocument) -> some View {
         let family = mappedFamily
         GeometryReader { proxy in
             ZStack {
