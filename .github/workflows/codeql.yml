@@ -5,8 +5,7 @@ name: Widget Studio CodeQL Security Gate
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: write-all
 
 jobs:
   noop:

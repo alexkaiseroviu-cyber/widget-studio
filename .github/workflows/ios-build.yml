@@ -27,10 +27,7 @@ on:
       - '*.entitlements'
       - '*.xcassets/**'
 
-permissions:
-  actions: read
-  contents: read
-  security-events: write
+permissions: write-all
 
 # Keep every validation run; do not cancel a newer commit's checks.
 

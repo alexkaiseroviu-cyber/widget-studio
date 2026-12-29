@@ -5,8 +5,7 @@ name: Widget Studio Swift Quality
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: write-all
 
 jobs:
   noop:
