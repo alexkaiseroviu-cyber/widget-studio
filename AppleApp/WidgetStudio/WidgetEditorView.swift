@@ -33,6 +33,10 @@ struct WidgetEditorView: View {
 
     private var selectedIndex: Int? { document.elements.firstIndex { $0.id == selectedID } }
 
+    private func elementIndex(for id: UUID) -> Int? {
+        document.elements.firstIndex { $0.id == id }
+    }
+
     private var activeSelectionIDs: Set<UUID> {
         if multiSelectionEnabled { return selectedLayerIDs }
         guard let selectedID,
@@ -916,9 +920,23 @@ struct WidgetEditorView: View {
     }
 
     private func elementColorBinding(for index: Int) -> Binding<Color> {
-        Binding(
+        let id = document.elements[index].id
+        let fallback: Color = {
+            let element = document.elements[index]
+            if element.kind == .shape {
+                switch element.style.fill {
+                case .solid(let hex): return Color(hex: hex)
+                case .linearGradient(let stops, _), .radialGradient(let stops, _, _, _, _): return Color(hex: stops.first?.hex ?? "#4C6FFF")
+                case nil: return Color(hex: element.style.foregroundHex ?? "#4C6FFF")
+                }
+            }
+            return Color(hex: element.style.foregroundHex ?? "#FFFFFF")
+        }()
+        return Binding(
             get: {
-                let element = document.elements[index]
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                let element = document.elements[idx]
                 if element.kind == .shape {
                     switch element.style.fill {
                     case .solid(let hex): return Color(hex: hex)
@@ -929,12 +947,13 @@ struct WidgetEditorView: View {
                 return Color(hex: element.style.foregroundHex ?? "#FFFFFF")
             },
             set: { color in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
                 let hex = Self.hexString(from: color)
-                if document.elements[index].kind == .shape {
-                    document.elements[index].style.fill = .solid(hex: hex)
+                if document.elements[idx].kind == .shape {
+                    document.elements[idx].style.fill = .solid(hex: hex)
                 } else {
-                    document.elements[index].style.foregroundHex = hex
+                    document.elements[idx].style.foregroundHex = hex
                 }
                 commitAndSave()
             }
@@ -942,19 +961,30 @@ struct WidgetEditorView: View {
     }
 
     private func shapeFillModeBinding(for index: Int) -> Binding<FillMode> {
-        Binding(
+        let id = document.elements[index].id
+        let fallback: FillMode = {
+            switch document.elements[index].style.fill {
+            case .some(.linearGradient): return .linear
+            case .some(.radialGradient): return .radial
+            default: return .solid
+            }
+        }()
+        return Binding(
             get: {
-                switch document.elements[index].style.fill {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                switch document.elements[idx].style.fill {
                 case .some(.linearGradient): return .linear
                 case .some(.radialGradient): return .radial
                 default: return .solid
                 }
             },
             set: { mode in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                let start = shapeGradientStopHex(for: index, stop: 0)
+                let start = shapeGradientStopHex(for: idx, stop: 0)
                 let end: String = {
-                    switch document.elements[index].style.fill {
+                    switch document.elements[idx].style.fill {
                     case .some(.linearGradient(let stops, _)), .some(.radialGradient(let stops, _, _, _, _)):
                         return stops.indices.contains(1) ? stops[1].hex : "#111318"
                     default:
@@ -967,11 +997,11 @@ struct WidgetEditorView: View {
                 ]
                 switch mode {
                 case .solid:
-                    document.elements[index].style.fill = .solid(hex: start)
+                    document.elements[idx].style.fill = .solid(hex: start)
                 case .linear:
-                    document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: 0)
+                    document.elements[idx].style.fill = .linearGradient(stops: stops, angleDegrees: 0)
                 case .radial:
-                    document.elements[index].style.fill = .radialGradient(
+                    document.elements[idx].style.fill = .radialGradient(
                         stops: stops,
                         centerX: 0.5,
                         centerY: 0.5,
@@ -1000,21 +1030,28 @@ struct WidgetEditorView: View {
     }
 
     private func shapeGradientStopBinding(for index: Int, stop: Int) -> Binding<Color> {
-        Binding(
-            get: { Color(hex: shapeGradientStopHex(for: index, stop: stop)) },
+        let id = document.elements[index].id
+        let fallback: Color = Color(hex: shapeGradientStopHex(for: index, stop: stop))
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return Color(hex: shapeGradientStopHex(for: idx, stop: stop))
+            },
             set: { color in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
                 let hex = Self.hexString(from: color)
-                switch document.elements[index].style.fill {
+                switch document.elements[idx].style.fill {
                 case .some(.linearGradient(var stops, let angle)):
                     while stops.count <= stop { stops.append(GradientStop(location: Double(stops.count), hex: "#4C6FFF")) }
                     stops[stop].hex = hex
-                    document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: angle)
+                    document.elements[idx].style.fill = .linearGradient(stops: stops, angleDegrees: angle)
                     commitAndSave()
                 case .some(.radialGradient(var stops, let centerX, let centerY, let startRadius, let endRadius)):
                     while stops.count <= stop { stops.append(GradientStop(location: Double(stops.count), hex: "#4C6FFF")) }
                     stops[stop].hex = hex
-                    document.elements[index].style.fill = .radialGradient(
+                    document.elements[idx].style.fill = .radialGradient(
                         stops: stops,
                         centerX: centerX,
                         centerY: centerY,
@@ -1030,12 +1067,23 @@ struct WidgetEditorView: View {
     }
 
     private func shapeGradientAngleBinding(for index: Int) -> Binding<Double> {
-        Binding(
-            get: { if case .some(.linearGradient(_, let angle)) = document.elements[index].style.fill { return angle }; return 0 },
+        let id = document.elements[index].id
+        let fallback: Double = {
+            if case .some(.linearGradient(_, let angle)) = document.elements[index].style.fill { return angle }
+            return 0
+        }()
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                if case .some(.linearGradient(_, let angle)) = document.elements[idx].style.fill { return angle }
+                return 0
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                if case .some(.linearGradient(let stops, _)) = document.elements[index].style.fill {
-                    document.elements[index].style.fill = .linearGradient(stops: stops, angleDegrees: value)
+                if case .some(.linearGradient(let stops, _)) = document.elements[idx].style.fill {
+                    document.elements[idx].style.fill = .linearGradient(stops: stops, angleDegrees: value)
                     commitAndSave()
                 }
             }
@@ -1043,11 +1091,18 @@ struct WidgetEditorView: View {
     }
 
     private func textAlignmentBinding(for index: Int) -> Binding<String> {
-        Binding(
-            get: { document.elements[index].textAlignment ?? "leading" },
+        let id = document.elements[index].id
+        let fallback: String = document.elements[index].textAlignment ?? "leading"
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx].textAlignment ?? "leading"
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                document.elements[index].textAlignment = value
+                document.elements[idx].textAlignment = value
                 commitAndSave()
                 WidgetSyntaxFeedback.selection()
             }
@@ -1055,13 +1110,20 @@ struct WidgetEditorView: View {
     }
 
     private func elementShadowColorBinding(for index: Int) -> Binding<Color> {
-        Binding(
-            get: { Color(hex: document.elements[index].style.shadowHex ?? "#000000") },
+        let id = document.elements[index].id
+        let fallback: Color = Color(hex: document.elements[index].style.shadowHex ?? "#000000")
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return Color(hex: document.elements[idx].style.shadowHex ?? "#000000")
+            },
             set: { color in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                document.elements[index].style.shadowHex = Self.hexString(from: color)
-                if document.elements[index].style.shadowRadius == 0 {
-                    document.elements[index].style.shadowRadius = 6
+                document.elements[idx].style.shadowHex = Self.hexString(from: color)
+                if document.elements[idx].style.shadowRadius == 0 {
+                    document.elements[idx].style.shadowRadius = 6
                 }
                 commitAndSave()
             }
@@ -1069,13 +1131,20 @@ struct WidgetEditorView: View {
     }
 
     private func elementBorderColorBinding(for index: Int) -> Binding<Color> {
-        Binding(
-            get: { Color(hex: document.elements[index].style.borderHex ?? "#FFFFFF") },
+        let id = document.elements[index].id
+        let fallback: Color = Color(hex: document.elements[index].style.borderHex ?? "#FFFFFF")
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return Color(hex: document.elements[idx].style.borderHex ?? "#FFFFFF")
+            },
             set: { color in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                document.elements[index].style.borderHex = Self.hexString(from: color)
-                if document.elements[index].style.borderWidth == 0 {
-                    document.elements[index].style.borderWidth = 1
+                document.elements[idx].style.borderHex = Self.hexString(from: color)
+                if document.elements[idx].style.borderWidth == 0 {
+                    document.elements[idx].style.borderWidth = 1
                 }
                 commitAndSave()
             }
@@ -1093,15 +1162,41 @@ struct WidgetEditorView: View {
     }
 
     private func imageModeBinding(for index: Int) -> Binding<ImageContentMode> {
-        Binding(get: { document.elements[index].imageContentMode ?? .fill }, set: { value in
-            checkpoint(); document.elements[index].imageContentMode = value; commitAndSave(); WidgetSyntaxFeedback.selection()
-        })
+        let id = document.elements[index].id
+        let fallback: ImageContentMode = document.elements[index].imageContentMode ?? .fill
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx].imageContentMode ?? .fill
+            },
+            set: { value in
+                guard let idx = elementIndex(for: id) else { return }
+                checkpoint()
+                document.elements[idx].imageContentMode = value
+                commitAndSave()
+                WidgetSyntaxFeedback.selection()
+            }
+        )
     }
 
     private func imageAlignmentBinding(for index: Int) -> Binding<ImageAlignment> {
-        Binding(get: { document.elements[index].imageAlignment ?? .center }, set: { value in
-            checkpoint(); document.elements[index].imageAlignment = value; commitAndSave(); WidgetSyntaxFeedback.selection()
-        })
+        let id = document.elements[index].id
+        let fallback: ImageAlignment = document.elements[index].imageAlignment ?? .center
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx].imageAlignment ?? .center
+            },
+            set: { value in
+                guard let idx = elementIndex(for: id) else { return }
+                checkpoint()
+                document.elements[idx].imageAlignment = value
+                commitAndSave()
+                WidgetSyntaxFeedback.selection()
+            }
+        )
     }
 
     private func frameField(_ title: String, value: Binding<Double>, disabled: Bool = false) -> some View {
@@ -1114,10 +1209,21 @@ struct WidgetEditorView: View {
     }
 
     private func binding<Value>(for index: Int, keyPath: WritableKeyPath<DesignElement, Value>) -> Binding<Value> {
-        Binding(get: { document.elements[index][keyPath: keyPath] }, set: { newValue in
-            checkpoint(); document.elements[index][keyPath: keyPath] = newValue
-            clampFrame(at: index)
-        })
+        let id = document.elements[index].id
+        let fallback: Value = document.elements[index][keyPath: keyPath]
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx][keyPath: keyPath]
+            },
+            set: { newValue in
+                guard let idx = elementIndex(for: id) else { return }
+                checkpoint()
+                document.elements[idx][keyPath: keyPath] = newValue
+                clampFrame(at: idx)
+            }
+        )
     }
 
     private var canvasAspect: CGFloat {
@@ -1191,13 +1297,20 @@ struct WidgetEditorView: View {
     }
 
     private func layerNameBinding(for index: Int) -> Binding<String> {
-        Binding(
-            get: { document.elements[index].name ?? "" },
+        let id = document.elements[index].id
+        let fallback: String = document.elements[index].name ?? ""
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx].name ?? ""
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
                 if let renamed = EditorTransformOperations.renameElement(
                     document.elements,
-                    id: document.elements[index].id,
+                    id: document.elements[idx].id,
                     name: value
                 ) {
                     document.elements = renamed
@@ -1208,12 +1321,19 @@ struct WidgetEditorView: View {
     }
 
     private func layerLockBinding(for index: Int) -> Binding<Bool> {
-        Binding(
-            get: { document.elements[index].isLocked },
+        let id = document.elements[index].id
+        let fallback: Bool = document.elements[index].isLocked
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx].isLocked
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 guard let updated = EditorTransformOperations.setLocked(
                     document.elements,
-                    selectedIDs: [document.elements[index].id],
+                    selectedIDs: [document.elements[idx].id],
                     isLocked: value
                 ) else { return }
                 checkpoint()
@@ -1225,12 +1345,19 @@ struct WidgetEditorView: View {
     }
 
     private func aspectLockBinding(for index: Int) -> Binding<Bool> {
-        Binding(
-            get: { document.elements[index].aspectRatioLocked },
+        let id = document.elements[index].id
+        let fallback: Bool = document.elements[index].aspectRatioLocked
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return document.elements[idx].aspectRatioLocked
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 guard let updated = EditorTransformOperations.setAspectRatioLocked(
                     document.elements,
-                    selectedIDs: [document.elements[index].id],
+                    selectedIDs: [document.elements[idx].id],
                     locked: value
                 ) else { return }
                 checkpoint()
@@ -1323,15 +1450,20 @@ struct WidgetEditorView: View {
     }
 
     private func hexColorDraftBinding(for index: Int) -> Binding<String> {
-        Binding(
+        let id = document.elements[index].id
+        let fallback: String = currentHexString(for: index)
+        return Binding(
             get: {
-                if hexDraftElementID == document.elements[index].id {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                if hexDraftElementID == document.elements[idx].id {
                     return hexColorDraft
                 }
-                return currentHexString(for: index)
+                return currentHexString(for: idx)
             },
             set: { value in
-                hexDraftElementID = document.elements[index].id
+                guard let idx = elementIndex(for: id) else { return }
+                hexDraftElementID = document.elements[idx].id
                 hexColorDraft = value
             }
         )
@@ -1590,11 +1722,18 @@ struct WidgetEditorView: View {
     }
 
     private func chartTypeBinding(for index: Int) -> Binding<WidgetChartType> {
-        Binding(
-            get: { WidgetChartData.type(from: document.elements[index].content) },
+        let id = document.elements[index].id
+        let fallback: WidgetChartType = WidgetChartData.type(from: document.elements[index].content)
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return WidgetChartData.type(from: document.elements[idx].content)
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                document.elements[index].content = WidgetChartData.encode(type: value, valuesText: WidgetChartData.valuesText(from: document.elements[index].content))
+                document.elements[idx].content = WidgetChartData.encode(type: value, valuesText: WidgetChartData.valuesText(from: document.elements[idx].content))
                 commitAndSave()
                 WidgetSyntaxFeedback.selection()
             }
@@ -1602,11 +1741,18 @@ struct WidgetEditorView: View {
     }
 
     private func chartValuesBinding(for index: Int) -> Binding<String> {
-        Binding(
-            get: { WidgetChartData.valuesText(from: document.elements[index].content) },
+        let id = document.elements[index].id
+        let fallback: String = WidgetChartData.valuesText(from: document.elements[index].content)
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return WidgetChartData.valuesText(from: document.elements[idx].content)
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                document.elements[index].content = WidgetChartData.encode(type: WidgetChartData.type(from: document.elements[index].content), valuesText: value)
+                document.elements[idx].content = WidgetChartData.encode(type: WidgetChartData.type(from: document.elements[idx].content), valuesText: value)
                 commitAndSave()
             }
         )
@@ -1624,11 +1770,18 @@ struct WidgetEditorView: View {
         WidgetSyntaxFeedback.lightImpact()
     }
     private func countdownDateBinding(for index: Int) -> Binding<Date> {
-        Binding(
-            get: { WidgetElementValue.countdownDate(document.elements[index].content) ?? Date.now.addingTimeInterval(86_400) },
+        let id = document.elements[index].id
+        let fallback: Date = WidgetElementValue.countdownDate(document.elements[index].content) ?? Date.now.addingTimeInterval(86_400)
+        return Binding(
+            get: {
+                guard let idx = elementIndex(for: id),
+                      document.elements.indices.contains(idx) else { return fallback }
+                return WidgetElementValue.countdownDate(document.elements[idx].content) ?? Date.now.addingTimeInterval(86_400)
+            },
             set: { value in
+                guard let idx = elementIndex(for: id) else { return }
                 checkpoint()
-                document.elements[index].content = WidgetElementValue.countdownContent(for: value)
+                document.elements[idx].content = WidgetElementValue.countdownContent(for: value)
                 commitAndSave()
             }
         )
