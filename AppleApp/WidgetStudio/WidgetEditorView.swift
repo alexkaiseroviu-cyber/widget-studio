@@ -721,10 +721,11 @@ struct WidgetEditorView: View {
             }
 
             DisclosureGroup("Image & overlay") {
+                let hasBackgroundImage: Bool = document.backgroundImageAssetID != nil
                 HStack(spacing: 10) {
                     PhotosPicker(selection: $selectedBackgroundPhoto, matching: .images, photoLibrary: .shared()) {
                         Label(
-                            document.backgroundImageAssetID == nil ? "Background Image" : "Replace Background",
+                            hasBackgroundImage ? "Replace Background" : "Background Image",
                             systemImage: "photo.on.rectangle"
                         )
                         .font(.subheadline.weight(.semibold))
@@ -2104,16 +2105,9 @@ struct WidgetCanvas: View {
         )
     }
 
-    private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
-        let isSelected = selectedIDs.contains(element.id) || selectedID == element.id
-        // Prefer an outside resize handle so body move drags stay reachable; flip
-        // inward when flush with the clipped canvas edge so the affordance stays visible.
-        let resizeHandleOutset: CGFloat = 14
-        let resizeHandleOffset = CGSize(
-            width: element.frame.x + element.frame.width >= 0.999 ? -resizeHandleOutset : resizeHandleOutset,
-            height: element.frame.y + element.frame.height >= 0.999 ? -resizeHandleOutset : resizeHandleOutset
-        )
-        return elementView(element)
+    @ViewBuilder
+    private func layerBase(_ element: DesignElement, canvasSize: CGSize) -> some View {
+        elementView(element)
             .frame(width: canvasSize.width * element.frame.width,
                    height: canvasSize.height * element.frame.height)
             .clipped()
@@ -2123,6 +2117,11 @@ struct WidgetCanvas: View {
                     x: element.style.shadowX, y: element.style.shadowY)
             .contentShape(Rectangle())
             .rotationEffect(.degrees(element.rotationDegrees))
+    }
+
+    @ViewBuilder
+    private func layerWithGestures(_ base: some View, element: DesignElement, canvasSize: CGSize) -> some View {
+        base
             .onTapGesture {
                 WidgetSyntaxFeedback.selection()
                 if multiSelectionEnabled {
@@ -2135,6 +2134,11 @@ struct WidgetCanvas: View {
                 }
             }
             .gesture(element.isLocked ? nil : moveGesture(for: element, canvasSize: canvasSize))
+    }
+
+    @ViewBuilder
+    private func layerWithOverlays(_ base: some View, element: DesignElement, canvasSize: CGSize, isSelected: Bool, resizeHandleOffset: CGSize) -> some View {
+        base
             .overlay {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 5).stroke(WidgetSyntaxTheme.aqua, lineWidth: 1.5)
@@ -2164,6 +2168,11 @@ struct WidgetCanvas: View {
                         .highPriorityGesture(rotateGesture(for: element))
                 }
             }
+    }
+
+    @ViewBuilder
+    private func layerWithAccessibility(_ base: some View, element: DesignElement, isSelected: Bool) -> some View {
+        base
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(element.content.isEmpty ? element.kind.rawValue.capitalized : element.content)")
             .accessibilityValue(isSelected ? "Selected" : "Not selected")
@@ -2180,6 +2189,22 @@ struct WidgetCanvas: View {
             .accessibilityAction(named: Text("Decrease width")) { if !element.isLocked { adjustFrame(element.id, dw: -0.025) } }
             .accessibilityAction(named: Text("Increase height")) { if !element.isLocked { adjustFrame(element.id, dh: 0.025) } }
             .accessibilityAction(named: Text("Decrease height")) { if !element.isLocked { adjustFrame(element.id, dh: -0.025) } }
+    }
+
+    private func layer(_ element: DesignElement, canvasSize: CGSize) -> some View {
+        let isSelected = selectedIDs.contains(element.id) || selectedID == element.id
+        // Prefer an outside resize handle so body move drags stay reachable; flip
+        // inward when flush with the clipped canvas edge so the affordance stays visible.
+        let resizeHandleOutset: CGFloat = 14
+        let resizeHandleOffset = CGSize(
+            width: element.frame.x + element.frame.width >= 0.999 ? -resizeHandleOutset : resizeHandleOutset,
+            height: element.frame.y + element.frame.height >= 0.999 ? -resizeHandleOutset : resizeHandleOutset
+        )
+        let base = layerBase(element, canvasSize: canvasSize)
+        let withGestures = layerWithGestures(base, element: element, canvasSize: canvasSize)
+        let withOverlays = layerWithOverlays(withGestures, element: element, canvasSize: canvasSize, isSelected: isSelected, resizeHandleOffset: resizeHandleOffset)
+        let withAccessibility = layerWithAccessibility(withOverlays, element: element, isSelected: isSelected)
+        return withAccessibility
             .position(x: canvasSize.width * (element.frame.x + element.frame.width / 2),
                       y: canvasSize.height * (element.frame.y + element.frame.height / 2))
     }
