@@ -208,14 +208,21 @@ jobs:
           else
             echo "No readable UI test result bundle was produced; simulator diagnostics will be uploaded instead."
           fi
-      - name: Upload simulator diagnostics and demo evidence
+      - name: Upload simulator demo screenshots
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WidgetStudio-Simulator-Demo
+          path: DemoScreenshots/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload simulator diagnostics
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: WidgetStudio-Simulator-Diagnostics
           path: |
             simulator-diagnostics/**
-            DemoScreenshots/**
             WidgetStudioUITests.xcresult
           if-no-files-found: warn
           retention-days: 14
