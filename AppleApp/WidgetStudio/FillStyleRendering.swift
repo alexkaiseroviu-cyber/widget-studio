@@ -18,7 +18,7 @@ private extension Color {
 
 enum FillStyleRendering {
     @ViewBuilder
-    static func backgroundView(_ fill: FillStyle) -> some View {
+    static func backgroundView(_ fill: WidgetCore.FillStyle) -> some View {
         switch fill {
         case .solid(let hex):
             Color(hex: hex)
@@ -79,7 +79,7 @@ enum FillStyleRendering {
         return UIImage(contentsOfFile: path)
     }
 
-    static func shapeStyle(_ fill: FillStyle) -> AnyShapeStyle {
+    static func shapeStyle(_ fill: WidgetCore.FillStyle) -> AnyShapeStyle {
         switch fill {
         case .solid(let hex):
             return AnyShapeStyle(Color(hex: hex))
@@ -103,7 +103,7 @@ enum FillStyleRendering {
         }
     }
 
-    static func representativeHex(_ fill: FillStyle, fallback: String = "#111318") -> String {
+    static func representativeHex(_ fill: WidgetCore.FillStyle, fallback: String = "#111318") -> String {
         switch fill {
         case .solid(let hex):
             return hex
