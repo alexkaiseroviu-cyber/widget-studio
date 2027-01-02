@@ -261,9 +261,14 @@ final class WidgetStudioDesignLifecycleTests: XCTestCase {
         row.press(forDuration: 1.2)
     }
 
-    /// Removes every design through the context menu so each test starts from an
-    /// empty library. App state persists between tests on the shared simulator;
-    /// this also exercises the delete workflow itself.
+    /// Removes every design so each test starts from an empty library. App state
+    /// persists between tests on the shared simulator; this also exercises the
+    /// delete workflow itself.
+    ///
+    /// Rows are deleted with the swipe action, which is far cheaper than the
+    /// context menu (about a second per row instead of ten). Context-menu
+    /// deletion remains as a fallback. The default 3-minute execution-time
+    /// allowance in CI makes the per-row cost matter.
     @MainActor
     private func deleteAllDesigns(in app: XCUIApplication) {
         let emptyState = app.staticTexts["No widgets yet"]
@@ -274,14 +279,18 @@ final class WidgetStudioDesignLifecycleTests: XCTestCase {
             argumentArray: ["layers", "updated"]
         )
         var passes = 0
-        while !emptyState.exists && passes < 15 {
+        while !emptyState.exists && passes < 20 {
             passes += 1
             let row = app.buttons.matching(rowPredicate).firstMatch
             guard row.exists else { break }
-            longPressRow(row)
-            let delete = app.buttons["Delete"]
-            guard delete.waitForExistence(timeout: 3) else { break }
-            delete.tap()
+            row.swipeLeft()
+            if app.buttons["Delete"].waitForExistence(timeout: 2) {
+                app.buttons["Delete"].tap()
+            } else {
+                longPressRow(row)
+                guard app.buttons["Delete"].waitForExistence(timeout: 3) else { break }
+                app.buttons["Delete"].tap()
+            }
         }
         XCTAssertTrue(emptyState.waitForExistence(timeout: 5),
                       "Cleanup should be able to empty the design library.")
